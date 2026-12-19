@@ -1,73 +1,48 @@
-# React + TypeScript + Vite
+# Briefly4U v2
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Development branch `briefly-v2`. This reader uses fictional headlines by default. It has no production configuration. Use only fictional data. Sample profiles can all be opened by anyone with access to the same browser.
 
-Currently, two official plugins are available:
+## Start locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Use Node 22.12+ or 24 and npm on Linux. From the repository root run
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm ci
+npm ci --prefix worker
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open the Vite server at port 5173, path `/briefly/`. Choose Alex. Local Vite middleware runs the aggregation code against ten fictional feeds without upstream calls. Use this repository's commands in place of the older cloud setup's external fixture script. On the shared cloud machine, set `export npm_config_cache=/workspace/.npm-cache` before installation if the home cache is unwritable.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Use the reading mode selector to compare Latest, Pinned first and Daily briefing. Select Palestine & Israel under topics. Follow a story, bookmark another, and add a private note under Source & reading options. Create a family, copy the group ID and invite Sam. Sign out, choose Sam and accept using that ID. Samples persist in this browser's local storage, separately from emulator accounts. A sample headline marks a read instead of navigating to a nonexistent publisher. Local data is unencrypted. Never enter real family details.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Verify
+
+```sh
+npm run check
+npm audit
+npm audit --prefix worker
+# With npm run dev still serving the default sample edition
+python tests/browser.py
 ```
+
+The combined check runs strict Worker TypeScript, frontend TypeScript and Vite build, ESLint, Node tests and a Wrangler dry run. Wrangler uses a local writable config path and disables metrics. The browser script needs Python Playwright and Chromium on PATH, or Playwright's installed Chromium. It creates a temporary browser context and rejects off-origin requests. Use `npm run preview -- --host 127.0.0.1` for a local sample build. The built reader refuses non-loopback hosting. No deploy step is required or authorized.
+
+## Isolated Firebase
+
+With a trusted Firebase CLI, Java 21 and emulator binaries available, run these in separate terminals. The project ID and endpoints are fixed in code. Do not substitute live credentials.
+
+```sh
+firebase emulators:start --project demo-briefly --only auth,firestore
+VITE_EMULATORS=true npm run dev
+npm run test:rules
+```
+
+Stop the ordinary dev server first. Use the local Google popup or the test sign-in link printed by the Auth emulator. The rules script creates disposable anonymous emulator users and exercises actual rule decisions on fresh document IDs. It deliberately fails if emulators are absent. The default browser test uses local profiles, not this mode.
+
+## Review documents
+
+- [Providers, sources and operating limits](docs/providers.md)
+- [Security assessment and migration runbook](docs/security.md)
+- [Feature matrix, results and continuation checklist](docs/status.md)
+- [Original v2 roadmap](docs/v2-roadmap.md)
