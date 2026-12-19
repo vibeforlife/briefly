@@ -1,0 +1,178 @@
+import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { canonicalUrl, classify, type Article } from "../../shared/news";
+export const endpoints = {
+  google: "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
+  newsapi: "https://newsapi.org/v2/top-headlines?country=us",
+  gnews: "https://gnews.io/api/v4/top-headlines?lang=en",
+  newsdata: "https://newsdata.io/api/1/latest?language=en",
+  gdelt:
+    "https://api.gdeltproject.org/api/v2/doc/doc?query=(Gaza%20OR%20Israel%20OR%20Palestine)&mode=artlist&format=json",
+  guardian: "https://content.guardianapis.com/search?order-by=newest",
+};
+export type Provider = keyof typeof endpoints | "rss";
+export type Source = {
+  id: string;
+  provider: Provider;
+  name: string;
+  feed?: string;
+  topics?: string[];
+  region?: string;
+  language?: string;
+  kind?: string;
+  limit: number;
+  timeout: number;
+};
+export type Secrets = Partial<Record<Provider, string>>;
+export function upstream(s: Source, keys: Secrets) {
+  const u = new URL(s.provider === "rss" ? s.feed! : endpoints[s.provider]);
+  if (
+    u.protocol !== "https:" ||
+    u.username ||
+    u.password ||
+    u.port ||
+    !canonicalUrl(u.href)
+  )
+    throw Error("Unsafe endpoint");
+  const keyName = {
+    newsapi: "apiKey",
+    gnews: "apikey",
+    newsdata: "apikey",
+    guardian: "api-key",
+    google: "",
+    gdelt: "",
+    rss: "",
+  }[s.provider];
+  if (keyName) {
+    const key = keys[s.provider];
+    if (!key) throw Error("Missing credential");
+    u.searchParams.set(keyName, key);
+  }
+  return u;
+}
+function obj(x: unknown): Record<string, unknown> {
+  return typeof x === "object" && x !== null
+    ? (x as Record<string, unknown>)
+    : {};
+}
+function list(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : x == null ? [] : [x];
+}
+function clean(x: unknown) {
+  const v = typeof x === "string" ? x : obj(x)["#text"];
+  return typeof v === "string"
+    ? v
+        .slice(0, 2000)
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 300)
+    : "";
+}
+function xmlRows(xml: string) {
+  if (
+    /<!\s*(?:DOCTYPE|ENTITY)/i.test(xml) ||
+    XMLValidator.validate(xml) !== true
+  )
+    throw Error("Invalid XML");
+  const tree = obj(
+    new XMLParser({
+      ignoreAttributes: false,
+      processEntities: false,
+      parseTagValue: false,
+      removeNSPrefix: true,
+      maxNestedTags: 40,
+    }).parse(xml),
+  );
+  const channel = obj(obj(tree.rss).channel);
+  if (!tree.feed && !obj(tree.rss).channel) throw Error("Unknown format");
+  return list(channel.item ?? obj(tree.feed).entry);
+}
+export function parse(s: Source, body: string): Article[] {
+  if (new TextEncoder().encode(body).length > 750000) throw Error("Oversize");
+  const xml = ["rss", "google"].includes(s.provider);
+  const data = xml ? {} : obj(JSON.parse(body));
+  const rows = xml
+    ? xmlRows(body)
+    : s.provider === "guardian"
+      ? obj(data.response).results
+      : s.provider === "newsdata"
+        ? data.results
+        : data.articles;
+  if (!Array.isArray(rows) || data.status === "error" || data.errors)
+    throw Error("Provider error");
+  const result: Article[] = [];
+  for (const row of rows.slice(0, 40)) {
+    const a = obj(row);
+    const link = list(a.link).find(
+      (l) => !obj(l)["@_rel"] || obj(l)["@_rel"] === "alternate",
+    );
+    const url = canonicalUrl(
+      a.webUrl ?? a.url ?? obj(link)["@_href"] ?? clean(link),
+    );
+    const title = clean(a.webTitle ?? a.title);
+    if (!title || !url || title === "[Removed]") continue;
+    const raw = clean(
+      a.pubDate ??
+        a.published ??
+        a.updated ??
+        a.publishedAt ??
+        a.webPublicationDate ??
+        a.seendate ??
+        a.date,
+    );
+    const date = raw.replace(
+      /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,
+      "$1-$2-$3T$4:$5:$6Z",
+    );
+    const stamp = Date.parse(date);
+    const attribution = clean(
+      obj(a.source).name ?? a.source_name ?? a.domain ?? a.source,
+    ).slice(0, 90);
+    const source =
+      s.provider === "rss" || s.provider === "guardian"
+        ? s.name
+        : attribution || new URL(url).hostname;
+    const language = clean(a.language || s.language).toLowerCase();
+    result.push({
+      url,
+      title,
+      source,
+      providers: [s.id],
+      publishedAt:
+        Number.isFinite(stamp) && stamp <= Date.now() + 300000
+          ? new Date(stamp).toISOString()
+          : "",
+      topics: [...new Set([...(s.topics || []), ...classify(title)])],
+      region: s.region || "",
+      language: language === "english" ? "en" : language || "unknown",
+      kind: s.kind || "Unknown",
+      ...(s.provider === "rss" && attribution && attribution !== source
+        ? { syndicatedBy: attribution }
+        : {}),
+    });
+  }
+  if (rows.length && !result.length) throw Error("No valid records");
+  return result.slice(0, 20);
+}
+export async function readLimited(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw Error("Empty body");
+  let size = 0,
+    text = "";
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 750000) throw Error("Oversize");
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
