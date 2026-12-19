@@ -60,6 +60,10 @@ type ViewMode = "comfy" | "compact";
 
 function NewsApp({uid}: {uid: string}) {
   const preferenceKey = `briefly:happy:${uid}`;
+  const [briefing, setBriefing] = useState(false);
+  const [newOnly, setNewOnly] = useState(false);
+  const [previousVisit] = useState(() => Number(localStorage.getItem(`briefly:visit:${uid}`) || 0));
+  useEffect(() => { localStorage.setItem(`briefly:visit:${uid}`, String(Date.now())); }, [uid]);
   const [happy, setHappy] = useState(() => localStorage.getItem(preferenceKey) === "true");
   const [muted, setMuted] = useState(() => localStorage.getItem(`briefly:mute:${uid}`) || "");
   const [selectedTopic, setSelectedTopic] = useState<Topic>("all");
@@ -117,7 +121,8 @@ function NewsApp({uid}: {uid: string}) {
     return [...pinned, ...rest];
   };
 
-  const displayedArticles = applyFilters(articles);
+  const filteredArticles = applyFilters(articles).filter(a => !newOnly || Date.parse(a.publishedAt) > previousVisit);
+  const displayedArticles = briefing ? filteredArticles.slice(0, 15) : filteredArticles;
 
   const toggleBookmark = async (article: NewsArticle) => {
     if (!bookmarksLoaded || savingBookmarks) return;
@@ -340,6 +345,9 @@ function NewsApp({uid}: {uid: string}) {
 
           <div style={{display:"flex", flexWrap:"wrap", gap:8, margin:"12px 0", alignItems:"center"}}>
             <button style={btn(happy)} aria-pressed={happy} onClick={() => {localStorage.setItem(preferenceKey, String(!happy)); setHappy(!happy);}}>☀ Happy News</button>
+            <button style={btn(briefing)} aria-pressed={briefing} onClick={() => setBriefing(!briefing)}>Quick catch-up</button>
+            <button style={btn(newOnly)} aria-pressed={newOnly} onClick={() => setNewOnly(!newOnly)}>What’s New</button>
+            {briefing && <small>Up to 15 headlines from your current filters.</small>}
             <label>Mute keywords <input value={muted} placeholder="Comma-separated" onChange={e => {setMuted(e.target.value); localStorage.setItem(`briefly:mute:${uid}`, e.target.value);}} /></label>
             {happy && <small>Rule-based positive news filter; may miss stories.</small>}
           </div>
