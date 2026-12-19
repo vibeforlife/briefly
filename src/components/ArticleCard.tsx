@@ -48,6 +48,7 @@ function ArticleCard({
           ? "0 10px 25px rgba(37,99,235,0.4)"
           : "0 8px 20px rgba(15,23,42,0.18)",
       }}
+      data-article-url={article.url}
       onClick={handleOpen}
     >
       {!compact && article.imageUrl && (
@@ -157,6 +158,7 @@ function ArticleCard({
             e.stopPropagation();
             onTogglePin();
           }}
+          aria-pressed={pinned}
           title={pinned ? "Unpin this source" : "Pin this source"}
           style={{
             fontSize: "12px",
