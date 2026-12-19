@@ -317,8 +317,8 @@ function Reader({
               <h1>Source directory</h1>
               <h2>{countsBySource.size} publishers in this edition</h2>
               <p>
-                {registry.length} directory entries · NASA is an additional
-                source. Select a publisher for details.
+                {registry.length} enabled directory entries · NASA is an
+                additional source. Select a publisher for details.
               </p>
               <details>
                 <summary>Feed updates</summary>
@@ -367,13 +367,9 @@ function Reader({
                   const status = count
                     ? "Connected · " + count + " stories"
                     : (report?.state ??
-                      (r.name === "The Conversation"
-                        ? "Preview only · republication restricted"
-                        : ["NASA", "Global Voices"].includes(r.name) &&
-                            feed &&
-                            !fixtures
-                          ? "No stories available"
-                          : "Awaiting feed and rights check"));
+                      (feed && !fixtures
+                        ? "Enabled · no stories in this edition"
+                        : "Enabled · awaiting refresh"));
                   return (
                     <details key={r.website}>
                       <summary>
@@ -387,14 +383,15 @@ function Reader({
                       </p>
                       {report && (
                         <p>
-                          Checked {new Date(report.checked).toLocaleString()}{" "}
+                          {report.state} · Checked{" "}
+                          {new Date(report.checked).toLocaleString()}{" "}
                           {report.endpoint && (
                             <a
                               href={report.endpoint}
                               rel="noreferrer"
                               target="_blank"
                             >
-                              Publisher feed
+                              Publisher source
                             </a>
                           )}
                         </p>

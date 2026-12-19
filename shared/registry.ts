@@ -1,4 +1,4 @@
-// Research leads only. Country denotes a candidate publication market, never event location.
+// Owner-authorized headline directory. Country denotes a candidate publication market, never event location.
 const leads = [
   [
     "Investigative",
@@ -122,10 +122,10 @@ export const registry = leads.flatMap(([kind, region, topic, row]) =>
       feed: null,
       identity: "unverified",
       verification: "unchecked",
-      permission: "unknown",
-      enabled: false,
+      permission: "owner-confirmed headline links",
+      enabled: true,
       lastSuccess: null,
-      restrictions: "No ingestion or redistribution until reviewed",
+      restrictions: "Headlines and publisher links only. Separate image rights required.",
     };
   }),
 );

@@ -1,7 +1,8 @@
 import { registry } from "../shared/registry";
 import { canonicalUrl, type Article } from "../shared/news";
-import { parse, readLimited, openLicense } from "../worker/src/providers";
+import { parse, readLimited } from "../worker/src/providers";
 
+import { articleLink, headlines, topicsFor } from "./headlines";
 type Publisher = (typeof registry)[number];
 export function owned(site: string, href: string) {
   const url = new URL(href, site);
@@ -53,7 +54,7 @@ async function request(site: string, url: string, home = false) {
         decoder = new TextDecoder();
       let body = "";
       try {
-        while (body.length < 400000 && !/<\/head>/i.test(body)) {
+        while (body.length < 1800000) {
           const chunk = await reader.read();
           if (chunk.done) break;
           body += decoder.decode(chunk.value, { stream: true });
@@ -72,54 +73,90 @@ async function request(site: string, url: string, home = false) {
   throw Error("Redirect limit");
 }
 
-async function check(p: Publisher) {
-  let state = "Website unavailable",
-    endpoint = "";
-  const articles: Article[] = [];
+// Fixed public endpoints. Validate each response and its article destinations on every build.
+const direct: Record<string, string> = {
+  "theconversation.com": "https://theconversation.com/global/articles.atom",
+  "bbc.com": "https://feeds.bbci.co.uk/news/world/rss.xml",
+  "cbc.ca": "https://www.cbc.ca/webfeed/rss/rss-topstories",
+  "theguardian.com": "https://www.theguardian.com/world/rss",
+  "aljazeera.com": "https://www.aljazeera.com/xml/rss/all.xml",
+  "arstechnica.com": "https://feeds.arstechnica.com/arstechnica/index",
+  "nature.com": "https://www.nature.com/nature.rss",
+  "hrw.org": "https://www.hrw.org/rss/news",
+  "who.int": "https://www.who.int/rss-feeds/news-english.xml",
+  "propublica.org": "https://www.propublica.org/feeds/propublica/main",
+  "democracynow.org": "https://www.democracynow.org/democracynow.rss",
+  "dawn.com": "https://www.dawn.com/feeds/home",
+  "ft.com": "https://www.ft.com/rss/home",
+  "mongabay.com": "https://news.mongabay.com/feed/",
+  "newslaundry.com": "https://www.newslaundry.com/feed",
+  "thehindu.com": "https://www.thehindu.com/news/national/feeder/default.rss",
+  "positive.news": "https://www.positive.news/feed/",
+  "theintercept.com": "https://theintercept.com/feed/",
+  "thetyee.ca": "https://thetyee.ca/rss2.xml",
+};
+
+export async function check(p: Publisher) {
+  const domain = p.website.slice(8);
+  let state = "Website unavailable";
+  const report = (state: string, endpoint = "", articles: Article[] = []) => ({
+    name: p.name,
+    state,
+    endpoint,
+    checked: Date.now(),
+    articles,
+  });
+  async function feed(href: string) {
+    const response = await request(href, href);
+    const articles = parse(
+      {
+        provider: "rss",
+        id: domain,
+        name: p.name,
+        kind: p.kind,
+        region: p.region,
+        timeout: 6500,
+        limit: 1,
+      },
+      response.body,
+    )
+      .filter((a) => articleLink(p.website, a.url))
+      .map((a) => ({ ...a, topics: topicsFor(p, a.title) }));
+    if (articles.length)
+      return report("Connected · publisher feed", response.url, articles);
+  }
+  const preferred = direct[domain];
+  if (preferred) {
+    try {
+      const result = await feed(preferred);
+      if (result) return result;
+    } catch {
+      /* fall through to publisher discovery */
+    }
+  }
   try {
     const home = await request(p.website, p.website, true);
-    state = "No same-site RSS or Atom link found";
     const href = advertised(home.url, home.body);
-    if (href) {
-      state = "Feed unavailable or invalid";
-      const response = await request(p.website, href);
-      const rows = parse(
-        {
-          provider: "rss",
-          id: p.website.slice(8),
-          name: p.name,
-          kind: p.kind,
-          topics: p.topics,
-          timeout: 6500,
-          limit: 1,
-        },
-        response.body,
-      );
-      endpoint = response.url;
-      state = "Feed found · reuse terms unverified";
-      const license = openLicense(response.body, p.name);
-      if (license) {
-        state = "No eligible credited headlines";
-        for (const a of rows) {
-          if (!a.byline || !a.publishedAt || a.syndicatedBy) continue;
-          try {
-            owned(p.website, a.url);
-          } catch {
-            continue;
-          }
-          articles.push({ ...a, license });
-        }
-        if (articles.length) state = "Connected";
+    state = "No usable story links";
+    if (href && href !== preferred) {
+      try {
+        const result = await feed(href);
+        if (result) return result;
+      } catch {
+        state = "Feed unavailable or invalid";
       }
     }
+    const articles = headlines(p, home.url, home.body);
+    if (articles.length)
+      return report("Connected · publisher homepage", home.url, articles);
   } catch {
-    /* Keep the failed stage visible, without publishing error details. */
+    /* Isolate unavailable publishers. */
   }
-  return { name: p.name, state, endpoint, checked: Date.now(), articles };
+  return report(state);
 }
 export async function discover() {
   const pending = registry.filter(
-    (p) => !["Global Voices", "The Conversation"].includes(p.name),
+    (p) => p.enabled && p.name !== "Global Voices",
   );
   const result: Awaited<ReturnType<typeof check>>[] = [];
   async function run() {

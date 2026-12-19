@@ -155,7 +155,7 @@ test("bounded parallelism, partial failures and fair refill", async () => {
   await aggregate(sources, store, {}, send);
   assert.equal(count, 12);
 });
-test("rate windows, disabled worker and unique unapproved directory", async () => {
+test("rate windows, disabled worker and unique owner-approved directory", async () => {
   const store = memory();
   assert.ok(await consume(store, "test", 60, 1, 1));
   assert.ok(!(await consume(store, "test", 60, 1, 2)));
@@ -166,7 +166,10 @@ test("rate windows, disabled worker and unique unapproved directory", async () =
   );
   assert.equal(new Set(registry.map((r) => r.website)).size, registry.length);
   assert.ok(
-    registry.length >= 80 && registry.every((r) => !r.enabled && !r.feed),
+    registry.length === 87 &&
+      registry.every(
+        (r) => r.enabled && r.permission === "owner-confirmed headline links",
+      ),
   );
 });
 test("observation date is not publication and provider errors are isolated", () => {

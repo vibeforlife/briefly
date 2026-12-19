@@ -93,3 +93,45 @@ test("same-day diversity preserves date groups and independent reporting", () =>
     "technology",
   ]);
 });
+
+import { headlines, articleLink, topicsFor } from "../dev/headlines";
+import { check } from "../dev/discovery";
+import { registry } from "../shared/registry";
+test("publisher headings only, dates never inferred and external links excluded", () => {
+  const p = registry[0];
+  const html =
+    '<nav><h2><a href="/a-long-navigation-link-here">Never show navigation headings</a></h2></nav><article><a href="/investigation"><h2>A coastal community <em>rebuilds</em> after flooding</h2></a><time datetime="2025-02-10"></time></article><h3><a href="https://evil.example/story">This story has no known publisher</a></h3><h2><a href="/another-investigation-about-flooding">Flooding threatens homes and farms</a></h2>';
+  const rows = headlines(p, p.website, html);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].title, "A coastal community rebuilds after flooding");
+  assert.equal(rows[0].publishedAt, "2025-02-10T00:00:00.000Z");
+  assert.equal(rows[1].publishedAt, "");
+  assert.equal(
+    articleLink(p.website, "https://notbellingcat.com/test"),
+    undefined,
+  );
+  assert.deepEqual(
+    topicsFor(
+      registry.find((r) => r.name === "Al Jazeera English")!,
+      "Toronto wildfire",
+    ),
+    ["canada", "environment", "world"],
+  );
+});
+test("owner permission enables ordinary RSS without a Creative Commons tag", async (t) => {
+  const site = registry[0];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string) =>
+      new Response(
+        url.endsWith("/rss")
+          ? "<rss><channel><item><title>New report on public health</title><link>https://www.bellingcat.com/post</link></item></channel></rss>"
+          : '<link rel="alternate" type="application/rss+xml" href="/rss">',
+      ),
+  );
+  const result = await check(site);
+  assert.equal(result.articles.length, 1);
+  assert.equal(result.articles[0].source, site.name);
+  assert.equal(result.articles[0].license, undefined);
+});

@@ -28,11 +28,6 @@ feed.articles = feed.articles.filter((article) => {
     /^https:\/\/([a-z0-9-]+\.)*nasa\.gov\//i.test(url)
   );
 });
-if (
-  !feed.articles.length ||
-  !feed.articles.some((a) => a.source === "Global Voices")
-)
-  throw Error("No publishable feed. Retain the previous Pages deployment.");
 const reports: Awaited<ReturnType<typeof discover>> = JSON.parse(
   await readFile("directory.local", "utf8").catch((e) => {
     if (e.code === "ENOENT" && !process.env.GITHUB_ACTIONS) return "[]";
@@ -49,5 +44,7 @@ const directory = reports.map(
   },
 );
 feed.articles = merge(feed.articles);
+if (!feed.articles.length)
+  throw Error("Empty edition. Retain the previous deployment.");
 await writeFile("dist/feed.json", JSON.stringify({ ...feed, directory }));
 console.log("Pages headlines", feed.articles.length);
