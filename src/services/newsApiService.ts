@@ -1,4 +1,3 @@
-// src/services/newsApiService.ts
 import { isLikelyPaywalled } from "./paywallService";
 
 export type NewsArticle = {
@@ -9,92 +8,68 @@ export type NewsArticle = {
   publishedAt: string;
   isPaywalled: boolean;
   imageUrl?: string;
+  description?: string;
 };
 
-// Hard-code the Cloudflare Worker proxy URL so it works in GitHub Pages builds
-// Replace the URL below with your actual Worker URL.
-const PROXY_BASE_URL = "https://briefly-news-proxy.listen2meagain25.workers.dev";
-
-// Map our topics to NewsAPI categories for top-headlines.
-const topicToCategory: Record<string, string> = {
-  top: "general",
-  politics: "general",
-  world: "general",
-  technology: "technology",
-  business: "business",
-  science: "science",
-  health: "health",
-  sports: "sports",
-  environment: "general",
-  entertainment: "entertainment",
-  canada: "general",
-  // "all" handled separately
+const proxy = import.meta.env.VITE_NEWS_PROXY_BASE || "https://briefly-news-proxy.listen2meagain25.workers.dev";
+const categories = new Set(["technology", "business", "science", "health", "sports", "entertainment"]);
+const keywords: Record<string, string> = {
+  politics: "politics OR election OR government",
+  world: "international OR diplomacy OR geopolitics",
+  environment: "climate OR environment OR conservation",
+  canada: "Canada OR Canadian",
 };
 
-export async function fetchNews(params: {
-  topic: string; // our Topic id
-  searchTerm: string;
+export function canonicalUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+    url.hash = "";
+    for (const key of Array.from(url.searchParams.keys())) {
+      if (/^utm_/i.test(key) || ["fbclid", "gclid"].includes(key)) url.searchParams.delete(key);
+    }
+    return url.toString();
+  } catch { return null; }
+}
+
+export async function fetchNews({topic, searchTerm, signal}: {
+  topic: string; searchTerm: string; signal?: AbortSignal;
 }): Promise<NewsArticle[]> {
-  if (!PROXY_BASE_URL) {
-    console.warn("PROXY_BASE_URL is not set. Returning empty article list.");
-    return [];
-  }
-
-  const { topic, searchTerm } = params;
-  const hasSearch = searchTerm.trim().length > 0;
-
-  // Strategy:
-  // - If user typed a search term OR topic is "all" → use /everything (full-text search).
-  // - Else → use /top-headlines with category/country.
-  const useEverything = hasSearch || topic === "all";
-
-  let url: URL;
-
+  const search = searchTerm.trim();
+  const keyword = keywords[topic];
+  const useEverything = Boolean(keyword && (topic !== "canada" || search));
+  const url = new URL(useEverything ? "/v2/everything" : "/v2/top-headlines", proxy);
+  url.searchParams.set("pageSize", "40");
   if (useEverything) {
-    url = new URL("/v2/everything", PROXY_BASE_URL);
     url.searchParams.set("language", "en");
     url.searchParams.set("sortBy", "publishedAt");
-    url.searchParams.set("pageSize", "40");
-    const q = hasSearch ? searchTerm.trim() : "news";
-    url.searchParams.set("q", q);
+    url.searchParams.set("q", search ? "(" + keyword + ") AND (" + search + ")" : keyword);
   } else {
-    url = new URL("/v2/top-headlines", PROXY_BASE_URL);
-    url.searchParams.set("language", "en");
-
-    if (topic === "canada") {
-      url.searchParams.set("country", "ca");
-    }
-
-    const category = topicToCategory[topic] || "general";
-    url.searchParams.set("category", category);
-
-    if (hasSearch) {
-      url.searchParams.set("q", searchTerm.trim());
-    }
+    if (topic === "canada") url.searchParams.set("country", "ca");
+    else url.searchParams.set("language", "en");
+    if (categories.has(topic)) url.searchParams.set("category", topic);
+    else if (!search) url.searchParams.set("category", "general");
+    if (search) url.searchParams.set("q", search);
   }
-
-  const response = await fetch(url.toString());
-  if (!response.ok) {
-    console.error("News proxy error", response.status, await response.text());
-    return [];
-  }
-
+  const response = await fetch(url, {signal});
+  if (!response.ok) throw new Error("News service returned HTTP " + response.status);
   const data = await response.json();
-  console.log("News proxy response", data);
-
-  if (!data || !Array.isArray(data.articles)) {
-    return [];
+  if (data?.status === "error" || !Array.isArray(data?.articles)) throw new Error("Invalid news service response");
+  const articles = new Map<string, NewsArticle>();
+  for (const raw of data.articles as unknown[]) {
+    if (!raw || typeof raw !== "object") continue;
+    const a = raw as Record<string, unknown>;
+    if (typeof a.title !== "string" || !a.title.trim() || a.title === "[Removed]" || typeof a.url !== "string") continue;
+    const link = canonicalUrl(a.url);
+    if (!link || articles.has(link)) continue;
+    const source = a.source as {name?: unknown} | undefined;
+    const date = typeof a.publishedAt === "string" && Number.isFinite(Date.parse(a.publishedAt)) ? a.publishedAt : "";
+    const image = typeof a.urlToImage === "string" ? canonicalUrl(a.urlToImage) : null;
+    articles.set(link, {id: link, url: link, title: a.title.trim(),
+      source: typeof source?.name === "string" ? source.name : new URL(link).hostname,
+      publishedAt: date, isPaywalled: isLikelyPaywalled(link),
+      ...(image ? {imageUrl: image} : {}),
+      ...(typeof a.description === "string" ? {description: a.description} : {})});
   }
-
-  return data.articles
-    .filter((a: any) => a && a.title && a.url)
-    .map((a: any, index: number) => ({
-      id: `${Date.now()}-${index}-${a.url}`,
-      title: a.title,
-      url: a.url,
-      source: a.source?.name ?? "Unknown",
-      publishedAt: a.publishedAt ?? new Date().toISOString(),
-      isPaywalled: isLikelyPaywalled(a.url),
-      imageUrl: a.urlToImage || undefined,
-    })) as NewsArticle[];
+  return [...articles.values()];
 }
