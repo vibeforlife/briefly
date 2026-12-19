@@ -42,12 +42,12 @@ const store = {
   },
 };
 let pending: ReturnType<typeof aggregate> | undefined;
-export async function live() {
+export async function live(sources: Source[] = liveSources) {
   if (!pending) {
     pending = (async () => {
       if (!(await consume(store, "requests", minute, 30, Date.now())))
         throw Error("Slow down");
-      return aggregate(liveSources, store, {});
+      return aggregate(sources, store, {});
     })().finally(() => {
       pending = undefined;
     });

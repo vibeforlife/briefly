@@ -48,3 +48,7 @@ Stop the ordinary dev server first. Use the local Google popup or the test sign-
 - [Security assessment and migration runbook](docs/security.md)
 - [Feature matrix, results and continuation checklist](docs/status.md)
 - [Original v2 roadmap](docs/v2-roadmap.md)
+
+## GitHub Pages candidate
+
+Run `npm run build:pages` and then `python tests/pages.py`. The smoke test serves local files at a simulated Pages origin. The Pages workflow builds a static feed on pushes to main. Refresh reads the published snapshot. A fresh upstream fetch requires another build. A failed fetch stops publication. The initial candidate includes NASA links only and stores reader data in the current browser. It does not access the old shared Firestore records, offer account sync or enable family sharing. The standard development build still blocks remote hosting.

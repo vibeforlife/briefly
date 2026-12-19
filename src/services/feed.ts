@@ -1,3 +1,4 @@
+import { pagesBuild } from "../environment";
 import { merge, type Article } from "../../shared/news";
 import { valid } from "./reader";
 export type Feed = {
@@ -8,13 +9,14 @@ export type Feed = {
 let cache: { feed: Feed; at: number } | undefined;
 export async function load(signal: AbortSignal, force = false) {
   if (!force && cache && Date.now() - cache.at < 300000) return cache.feed;
-  const res = await fetch(import.meta.env.BASE_URL + "api/feed", {
+  const res = await fetch(import.meta.env.BASE_URL + (pagesBuild ? "feed.json" : "api/feed"), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(22000)]),
     redirect: "error",
   });
   if (!res.ok) throw Error("News unavailable");
   const feed: Feed = await res.json();
   if (
+    (pagesBuild && feed.sample !== false) ||
     !Array.isArray(feed.articles) ||
     !Array.isArray(feed.health) ||
     !feed.articles.every(valid)

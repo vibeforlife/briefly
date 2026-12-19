@@ -11,7 +11,8 @@
     "test": "tsx --test tests/*.test.ts",
     "check": "tsc -p worker && npm run build && npm run lint && npm test && npm run build --prefix worker",
     "test:rules": "node tests/emulators.mjs",
-    "dev:fixtures": "BRIEFLY_FIXTURES=1 vite --host 127.0.0.1"
+    "dev:fixtures": "BRIEFLY_FIXTURES=1 vite --host 127.0.0.1",
+    "build:pages": "tsc -b && vite build --mode pages && NODE_USE_ENV_PROXY=1 tsx dev/pages.ts"
   },
   "dependencies": {
     "@firebase/app": "^0.16.8",

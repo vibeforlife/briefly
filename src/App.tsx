@@ -23,7 +23,7 @@ const AuthGate = lazy(async () => ({
 import { FamilyList } from "./components/FamilyList";
 import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
-import { emulated, fixtures } from "./environment";
+import { emulated, fixtures, pagesBuild } from "./environment";
 import { registry } from "../shared/registry";
 import { type Article, label, topics, time } from "../shared/news";
 import { diverseBriefing } from "./services/briefing";
@@ -216,6 +216,7 @@ function Reader({
           >
             {p.dark ? <Sun /> : <Moon />}
           </button>
+          {pagesBuild && <small>Saved on this browser</small>}
           {logout && (
             <button
               className="account"
@@ -232,6 +233,7 @@ function Reader({
       <div className="wrap layout">
         <nav aria-label="Sections">
           {pages.map((to, i) => {
+            if (pagesBuild && to === "Family") return null;
             const Icon = navIcons[i];
             return (
               <button
@@ -318,7 +320,7 @@ function Reader({
               ))}
               <h2>Research list · {registry.length}</h2>
               <p>
-                Directory entries are research leads. Active development feeds
+                Directory entries are research leads. Active feeds
                 are listed above.
               </p>
               <input
@@ -715,6 +717,7 @@ export default function App() {
   const [uid, login] = useState(
     () => sessionStorage.getItem(key) ?? (fixtures ? "" : "Alex"),
   );
+  if (pagesBuild) return <Account uid="device" />;
   if (emulated)
     return (
       <Suspense fallback={<p>Loading local authentication…</p>}>
