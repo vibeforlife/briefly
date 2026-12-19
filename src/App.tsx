@@ -162,11 +162,15 @@ function NewsApp() {
       setLoading(true);
       setError(null);
       const feeds = await Promise.allSettled([
-        fetchNews({topic, searchTerm: term, signal: controller.signal}),
+        (import.meta.env.DEV || import.meta.env.VITE_ENABLE_NEWSAPI === "true")
+          ? fetchNews({topic, searchTerm: term, signal: controller.signal})
+          : Promise.resolve([] as NewsArticle[]),
         fetchRss(topic, term, controller.signal),
       ]);
       if (controller.signal.aborted) return;
+      if (feeds[1].status === "rejected" && (feeds[0].status === "rejected" || !feeds[0].value.length)) throw feeds[1].reason;
       if (feeds[0].status === "rejected" && (feeds[1].status === "rejected" || !feeds[1].value.length)) throw feeds[0].reason;
+      if (!import.meta.env.VITE_RSS_PROXY_BASE && !import.meta.env.DEV && import.meta.env.VITE_ENABLE_NEWSAPI !== "true") throw new Error("No production news provider configured");
       const merged = new Map<string, NewsArticle>();
       for (const feed of feeds) if (feed.status === "fulfilled") for (const article of feed.value) if (!merged.has(article.url)) merged.set(article.url, article);
       const result = [...merged.values()].sort((a,b) => (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
