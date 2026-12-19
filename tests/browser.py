@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright, expect
 from urllib.parse import urlparse
 import shutil
 
-origin = 'http://127.0.0.1:5173'
+origin = 'http://127.0.0.1:5174'
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
     page = browser.new_page()
@@ -13,7 +13,7 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def guard(route):
-        if urlparse(route.request.url).netloc == "127.0.0.1:5173":
+        if urlparse(route.request.url).netloc == "127.0.0.1:5174":
             route.continue_()
         else:
             blocked.append(urlparse(route.request.url).hostname)

@@ -1,8 +1,10 @@
 # Provider activation and publisher verification
 
-**Current authorization: none.** The initial directory in [shared/registry.ts](../shared/registry.ts) produces 87 distinct website candidates. Their names, sites, publication markets and categories are research leads. Zero feeds verified, zero permissions established, zero live retrievals. Identity, ownership, continuity, regional editions, renamed or inactive publishers and permitted fields require individual verification. Null fields mean unknown. No guessed feed addresses. A unique website is not proof of independent ownership. The directory is never a network allowlist.
+[Private Vite development](../dev/live.ts) reads public RSS and Atom metadata from [Global Voices](https://globalvoices.org/about/global-voices-attribution-policy/), [The Conversation](https://theconversation.com/global/republishing-guidelines) and [NASA](https://www.nasa.gov/nasa-brand-center/images-and-media/). Show headline, source, available byline, date and direct publisher link. Keep article bodies and publisher photography off the service. This development check establishes no production syndication rights.
 
-The network proxy denied the provider, Cloudflare documentation and sample publisher hosts with CONNECT 403. No current prices, free allowances, licensing rights or API availability have been established. Do not use a development entitlement for production. The following are review starting points, not evidence of permission.
+The deployed Worker configuration is unchanged. The initial directory in [shared/registry.ts](../shared/registry.ts) produces 87 distinct website candidates. Their names, sites, publication markets and categories are research leads. No automatic activation from the directory. Identity, ownership, continuity, regional editions, renamed or inactive publishers and permitted fields require individual verification. Null fields mean unknown. No guessed feed addresses. A unique website is not proof of independent ownership. The directory is never a network allowlist.
+
+During the initial offline review the network proxy denied the provider, Cloudflare documentation and sample publisher hosts with CONNECT 403. No current prices, free allowances, licensing rights or API availability have been established. Do not use a development entitlement for production. The following are review starting points, not evidence of permission.
 
 | Adapter | Required before activation |
 |---|---|

@@ -1,7 +1,7 @@
-import { emulated } from "../environment";
+import { fixtures, emulated } from "../environment";
 import { empty, decode, type Profile } from "./reader";
 export async function openProfile(uid: string) {
-  const key = "briefly:v2:sample:" + uid;
+  const key = (fixtures ? "briefly:v2:sample:" : "briefly:v2:live:") + uid;
   if (!emulated) {
     let last = localStorage.getItem(key);
     return {

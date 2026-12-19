@@ -1,3 +1,21 @@
+import { Brand } from "./components/Brand";
+import {
+  Newspaper,
+  BookMarked,
+  Layers,
+  Globe2,
+  Users,
+  Settings2,
+  Sun,
+  Moon,
+  Smile,
+  RefreshCw,
+  SlidersHorizontal,
+  Search,
+  ArrowRight,
+  CalendarDays,
+} from "lucide-react";
+const navIcons = [Newspaper, BookMarked, Layers, Globe2, Users, Settings2];
 import { useEffect, useState, lazy, Suspense } from "react";
 const AuthGate = lazy(async () => ({
   default: (await import("./components/AuthGate")).AuthGate,
@@ -5,7 +23,7 @@ const AuthGate = lazy(async () => ({
 import { FamilyList } from "./components/FamilyList";
 import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
-import { emulated } from "./environment";
+import { emulated, fixtures } from "./environment";
 import { registry } from "../shared/registry";
 import { type Article, label, topics, time } from "../shared/news";
 import { diverseBriefing } from "./services/briefing";
@@ -23,7 +41,7 @@ import { openProfile } from "./services/profile";
 import { load, type Feed } from "./services/feed";
 
 type Store = Awaited<ReturnType<typeof openProfile>>;
-function Account({ uid }: { uid: string }) {
+function Account({ uid, logout }: { uid: string; logout?: () => void }) {
   const [store, set] = useState<Store>(),
     [failed, fail] = useState(false);
   useEffect(() => {
@@ -40,7 +58,7 @@ function Account({ uid }: { uid: string }) {
     };
   }, [uid]);
   return store ? (
-    <Reader uid={uid} store={store} />
+    <Reader uid={uid} store={store} logout={logout} />
   ) : (
     <p role="status">
       {failed
@@ -51,7 +69,15 @@ function Account({ uid }: { uid: string }) {
 }
 
 const pages = ["Feed", "Library", "Stories", "Sources", "Family", "Settings"];
-function Reader({ uid, store }: { uid: string; store: Store }) {
+function Reader({
+  uid,
+  store,
+  logout,
+}: {
+  uid: string;
+  store: Store;
+  logout?: () => void;
+}) {
   const [p, set] = useState(store.profile),
     [problem, report] = useState(false);
   const [page, go] = useState("Feed"),
@@ -133,8 +159,13 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
         ...old.history.filter((h) => h.article.url !== article.url),
       ].slice(0, 150),
     }));
-  const card = (a: Article) => (
-    <StoryCard key={a.url} {...{ a, p, read, update, now }} feed={allowed} />
+  const card = (a: Article, index: number) => (
+    <StoryCard
+      key={a.url}
+      lead={index === 0 && !p.compact && !library}
+      {...{ a, p, read, update, now }}
+      feed={allowed}
+    />
   );
   const today = p.history.filter(
     (r) => new Date(r.at).toDateString() === new Date(now).toDateString(),
@@ -172,35 +203,69 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
     >
       <header>
         <div className="wrap row">
-          <b className="brand">
-            Briefly<span>4U</span>
-          </b>
+          <Brand />
           <button
             aria-pressed={p.happy}
             onClick={() => update({ happy: !p.happy })}
           >
-            ☀ Happy News
+            <Smile size={18} /> Happy News
           </button>
           <button
             aria-label="Toggle theme"
             onClick={() => update({ dark: !p.dark })}
           >
-            {p.dark ? "Light" : "Dark"}
+            {p.dark ? <Sun /> : <Moon />}
           </button>
+          {logout && (
+            <button
+              className="account"
+              onClick={logout}
+              aria-label="Sign out"
+              title="Switch local reader"
+            >
+              <strong>{uid[0]}</strong>
+              <span>{uid}</span>
+            </button>
+          )}
         </div>
       </header>
       <div className="wrap layout">
         <nav aria-label="Sections">
-          {pages.map((to) => (
-            <button
-              key={to}
-              aria-current={page === to ? "page" : undefined}
-              onClick={() => navigate(to)}
-            >
-              {to}
-              {to === "Stories" && unseen ? " · " + unseen : ""}
-            </button>
-          ))}
+          {pages.map((to, i) => {
+            const Icon = navIcons[i];
+            return (
+              <button
+                key={to}
+                aria-current={page === to ? "page" : undefined}
+                onClick={() => navigate(to)}
+              >
+                <Icon size={19} />
+                {to}
+                {to === "Stories" && unseen ? " · " + unseen : ""}
+              </button>
+            );
+          })}
+          <div className="shortcuts">
+            <small>QUICK ACCESS</small>
+            {[
+              "Daily briefing",
+              "Following",
+              "Pinned first",
+              "Quick catch-up",
+            ].map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m && page === "Feed"}
+                onClick={() => {
+                  navigate("Feed");
+                  choose(m);
+                }}
+              >
+                {m}
+                <ArrowRight size={15} />
+              </button>
+            ))}
+          </div>
         </nav>
         <main>
           {problem && (
@@ -210,10 +275,7 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
             </p>
           )}
           {feed?.sample && (
-            <p className="notice">
-              Sample edition · Fictional headlines and sources. Select a
-              headline to mark it read.
-            </p>
+            <p className="notice">Test fixtures · Fictional headlines only.</p>
           )}
           {p.happy && (
             <p>
@@ -256,8 +318,8 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
               ))}
               <h2>Research list · {registry.length}</h2>
               <p>
-                Candidate identities, locations and categories are unverified.
-                No feeds or permissions confirmed.
+                Directory entries are research leads. Active development feeds
+                are listed above.
               </p>
               <input
                 aria-label="Find publisher"
@@ -278,8 +340,11 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                       {r.name} · {r.kind}
                     </summary>
                     <p>
-                      {r.website} · {r.region} {r.country} · Permission{" "}
-                      {r.permission} · Disabled
+                      {r.website} · {r.region} {r.country} ·{" "}
+                      {["Global Voices", "The Conversation"].includes(r.name) &&
+                      !fixtures
+                        ? "Headline links only"
+                        : "Permission unknown · Disabled"}
                     </p>
                   </details>
                 ))}
@@ -297,7 +362,15 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
               )}
               {p.stories.map((s) => (
                 <article key={s.seed.url}>
-                  <h2>{s.seed.title}</h2>
+                  <h2>
+                    {new URL(s.seed.url).hostname.endsWith(".invalid") ? (
+                      s.seed.title
+                    ) : (
+                      <a href={s.seed.url} target="_blank" rel="noreferrer">
+                        {s.seed.title}
+                      </a>
+                    )}
+                  </h2>
                   {s.items
                     .filter((a) => visible(a, p, now))
                     .map((a) => (
@@ -313,7 +386,7 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                         ) : (
                           <a
                             href={a.url}
-                            onClick={() => read(a)}
+
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -411,8 +484,28 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                 </>
               ) : (
                 <>
-                  <div className="row">
+                  <div className="eyebrow">
+                    <CalendarDays size={15} />
+                    {new Date(now).toLocaleDateString("en-US", {
+                      weekday: "long",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </div>
+                  <div className="row titlebar">
                     <h1>{mode}</h1>
+                    {!fixtures && feed && (
+                      <span className="live">
+                        {feed.health.filter((h) => h.lastSuccess).length} feeds
+                        ·{" "}
+                        {new Date(
+                          Math.max(...feed.health.map((h) => h.lastSuccess)),
+                        ).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    )}
                     <button
                       disabled={loading}
                       onClick={() => {
@@ -420,7 +513,7 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                         refresh((x) => x + 1);
                       }}
                     >
-                      Refresh
+                      <RefreshCw size={16} /> Refresh
                     </button>
                   </div>
                   {mode === "Pinned first" && (
@@ -478,6 +571,27 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                   )}
                 </>
               )}
+              {!library && (
+                <div className="quick">
+                  {[
+                    "Latest",
+                    "Daily briefing",
+                    "Following",
+                    "Pinned first",
+                  ].map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={mode === m}
+                      onClick={() => {
+                        choose(m);
+                        clear();
+                      }}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="tools">
                 {!library && (
                   <select
@@ -504,17 +618,22 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                     </option>
                   ))}
                 </select>
-                <input
-                  type="search"
-                  placeholder="Search headlines or sources"
-                  aria-label="Search"
-                  maxLength={180}
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
+                <div className="search">
+                  <Search size={18} />
+                  <input
+                    type="search"
+                    placeholder="Search headlines or sources"
+                    aria-label="Search"
+                    maxLength={180}
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </div>
               </div>
-              <details>
-                <summary>Filters &amp; saved searches</summary>
+              <details className="filters">
+                <summary>
+                  <SlidersHorizontal size={16} /> Filters &amp; saved searches
+                </summary>
                 <select
                   aria-label="Publisher"
                   value={publisher}
@@ -578,7 +697,7 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                     : "No matches. Try another mode or adjust filters."}
                 </p>
               )}
-              {results.slice(0, limit).map(card)}
+              <div className="cards">{results.slice(0, limit).map(card)}</div>
               {results.length > limit && (
                 <button onClick={() => more(limit + 30)}>
                   Show more stories
@@ -592,8 +711,9 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
   );
 }
 export default function App() {
+  const key = fixtures ? "sample-id" : "live-id";
   const [uid, login] = useState(
-    () => sessionStorage.getItem("sample-id") || "",
+    () => sessionStorage.getItem(key) ?? (fixtures ? "" : "Alex"),
   );
   if (emulated)
     return (
@@ -613,19 +733,16 @@ export default function App() {
   if (!uid)
     return (
       <main className="signin">
-        <b className="brand">
-          Briefly<span>4U</span>
-        </b>
-        <h1>Choose a sample reader</h1>
+        <Brand />
+        <h1>Choose a local reader</h1>
         <p>
-          Local sandbox only. Anyone using this browser can open these profiles.
-          Use fictional data only.
+          These profiles live in this browser. Anyone using it can open them.
         </p>
         {["Alex", "Sam", "Lee"].map((id) => (
           <button
             key={id}
             onClick={() => {
-              sessionStorage.setItem("sample-id", id);
+              sessionStorage.setItem(key, id);
               login(id);
             }}
           >
@@ -635,19 +752,13 @@ export default function App() {
       </main>
     );
   return (
-    <>
-      <div className="session">
-        Local demo · {uid}{" "}
-        <button
-          onClick={() => {
-            sessionStorage.removeItem("sample-id");
-            login("");
-          }}
-        >
-          Sign out
-        </button>
-      </div>
-      <Account key={uid} uid={uid} />
-    </>
+    <Account
+      key={uid}
+      uid={uid}
+      logout={() => {
+        sessionStorage.setItem(key, "");
+        login("");
+      }}
+    />
   );
 }

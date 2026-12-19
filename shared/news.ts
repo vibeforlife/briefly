@@ -21,6 +21,7 @@ export const label = (topic: string) =>
 export type Article = {
   url: string;
   title: string;
+  byline?: string;
   source: string;
   publishedAt: string;
   providers: string[];

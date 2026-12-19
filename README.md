@@ -1,6 +1,6 @@
 # Briefly4U v2
 
-Development branch `briefly-v2`. This reader uses fictional headlines by default. It has no production configuration. Use only fictional data. Sample profiles can all be opened by anyone with access to the same browser.
+Development branch `briefly-v2`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
 
 ## Start locally
 
@@ -12,9 +12,9 @@ npm ci --prefix worker
 npm run dev
 ```
 
-Open the Vite server at port 5173, path `/briefly/`. Choose Alex. Local Vite middleware runs the aggregation code against ten fictional feeds without upstream calls. Use this repository's commands in place of the older cloud setup's external fixture script. On the shared cloud machine, set `export npm_config_cache=/workspace/.npm-cache` before installation if the home cache is unwritable.
+Open the Vite server at port 5173, path `/briefly/`. The default local profile is Alex. Vite retrieves publisher metadata server-side, caches feeds for 30 minutes and never substitutes test stories on failure. Behind an environment proxy use Node 24.5+ and `NODE_USE_ENV_PROXY=1 npm run dev`. On the shared cloud machine, set `export npm_config_cache=/workspace/.npm-cache` before installation if the home cache is unwritable.
 
-Use the reading mode selector to compare Latest, Pinned first and Daily briefing. Select Palestine & Israel under topics. Follow a story, bookmark another, and add a private note under Source & reading options. Create a family, copy the group ID and invite Sam. Sign out, choose Sam and accept using that ID. Samples persist in this browser's local storage, separately from emulator accounts. A sample headline marks a read instead of navigating to a nonexistent publisher. Local data is unencrypted. Never enter real family details.
+Use the reading mode selector to compare Latest, Pinned first and Daily briefing. Select Palestine & Israel under topics. Follow a story, bookmark another, and add a private note under Source & reading options. Create a family, copy the group ID and invite Sam. Sign out, choose Sam and accept using that ID. Preferences persist in this browser's local storage, separately from emulator accounts. Headlines open the original article in a new tab. Use Mark read to change reading status. Local data is unencrypted. Never enter real family details.
 
 ## Verify
 
@@ -22,11 +22,13 @@ Use the reading mode selector to compare Latest, Pinned first and Daily briefing
 npm run check
 npm audit
 npm audit --prefix worker
-# With npm run dev still serving the default sample edition
+# With npm run dev serving live headlines
+python tests/live.py
+# For deterministic tests start npm run dev:fixtures -- --port 5174 --strictPort in a separate terminal
 python tests/browser.py
 ```
 
-The combined check runs strict Worker TypeScript, frontend TypeScript and Vite build, ESLint, Node tests and a Wrangler dry run. Wrangler uses a local writable config path and disables metrics. The browser script needs Python Playwright and Chromium on PATH, or Playwright's installed Chromium. It creates a temporary browser context and rejects off-origin requests. Use `npm run preview -- --host 127.0.0.1` for a local sample build. The built reader refuses non-loopback hosting. No deploy step is required or authorized.
+The combined check runs strict Worker TypeScript, frontend TypeScript and Vite build, ESLint, Node tests and a Wrangler dry run. Wrangler uses a local writable config path and disables metrics. The browser script needs Python Playwright and Chromium on PATH, or Playwright's installed Chromium. It creates a temporary browser context and rejects off-origin requests. Use `npm run preview -- --host 127.0.0.1` for a local build with live feeds. The built reader refuses non-loopback hosting. No deploy step is required or authorized.
 
 ## Isolated Firebase
 

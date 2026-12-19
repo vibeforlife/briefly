@@ -63,6 +63,10 @@ function clean(x: unknown) {
     ? v
         .slice(0, 2000)
         .replace(/<[^>]*>/g, " ")
+        .replace(/&#(x[a-f0-9]+|[0-9]+);/gi, (raw, code: string) => {
+          const n = Number(code.toLowerCase().replace(/^x/, "0x"));
+          return n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : raw;
+        })
         .replace(/&amp;/g, "&")
         .replace(/&quot;/g, '"')
         .replace(/&apos;/g, "'")
@@ -127,6 +131,11 @@ export function parse(s: Source, body: string): Article[] {
       "$1-$2-$3T$4:$5:$6Z",
     );
     const stamp = Date.parse(date);
+    const byline = list(a.creator ?? a.author)
+      .map((v) => clean(obj(v).name ?? v))
+      .filter(Boolean)
+      .join(", ");
+    if (s.id === "global-voices" && !byline) continue;
     const attribution = clean(
       obj(a.source).name ?? a.source_name ?? a.domain ?? a.source,
     ).slice(0, 90);
@@ -140,6 +149,7 @@ export function parse(s: Source, body: string): Article[] {
       title,
       source,
       providers: [s.id],
+      ...(byline ? { byline } : {}),
       publishedAt:
         Number.isFinite(stamp) && stamp <= Date.now() + 300000
           ? new Date(stamp).toISOString()

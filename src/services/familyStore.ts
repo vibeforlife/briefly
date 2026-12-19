@@ -1,4 +1,4 @@
-import { emulated } from "../environment";
+import { fixtures, emulated } from "../environment";
 import { change, type Entry, type Action, type Family } from "./family";
 export async function family(
   uid: string,
@@ -10,7 +10,7 @@ export async function family(
   if (!/^[\w-]{1,128}$/.test(id)) throw Error("Enter a family ID");
   const initial = { owner: uid, members: [uid], invites: [], items: [] };
   if (!emulated) {
-    const key = "demo-family:" + id;
+    const key = (fixtures ? "demo-family:" : "local-family:") + id;
     const previous = localStorage.getItem(key);
     if (action === "create" && previous) throw Error("Already exists");
     if (action !== "create" && !previous) throw Error("Family unavailable");

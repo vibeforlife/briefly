@@ -2,6 +2,10 @@
 
 Development review only. Neither phase has full release acceptance. All verification below is local. The original branch at 47d0083 failed TypeScript on the Palestine topic, failed lint on explicit any in XML parsing and had no npm test script. Other findings included a production Firebase default, duplicate client APIs, unprotected proxy calls, reusable shared-owner helpers, immediate membership grants, duplicated topic types and no effective shared cache. The v2 branch now has one topic list and server aggregation path. Legacy production files and data have not been migrated.
 
+## Live development update
+
+The default Vite server now reads three public feeds. The local Chromium smoke test in `tests/live.py` checks the live listing, new tab destination with publisher navigation stubbed, and manual read state. The earlier offline results below apply to the separate fixture server on port 5174.
+
 ## Reproduction and evidence
 
 - Node 24.22.3, Linux, clean root and Worker npm ci. Both npm audits reported zero known vulnerabilities after updating dependencies and narrowing Firebase imports. An audit is time-dependent.

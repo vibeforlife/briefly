@@ -1,3 +1,12 @@
+import {
+  Bookmark,
+  Clock,
+  CheckCircle2,
+  Radio,
+  ArrowUpRight,
+  MoreHorizontal,
+} from "lucide-react";
+import { Cover } from "./Cover";
 import { related } from "../services/coverage";
 import { type Article, canonicalUrl, label, newest } from "../../shared/news";
 import { type Profile, toggle, happy, visible } from "../services/reader";
@@ -16,6 +25,7 @@ function date(a: Article) {
 }
 export function StoryCard({
   a,
+  lead,
   p,
   update,
   feed,
@@ -23,6 +33,7 @@ export function StoryCard({
   now,
 }: {
   a: Article;
+  lead: boolean;
   p: Profile;
   update: Update;
   feed: Article[];
@@ -42,7 +53,7 @@ export function StoryCard({
   const sample = new URL(a.url).hostname.endsWith(".invalid");
   const link = (b: Article) =>
     new URL(b.url).hostname.endsWith(".invalid") ? (
-      <button className="text" onClick={() => read(b)}>
+      <button className="text" title="Test fixture only">
         {b.title}
       </button>
     ) : (
@@ -50,31 +61,62 @@ export function StoryCard({
         href={canonicalUrl(b.url) ?? undefined}
         target="_blank"
         rel="noreferrer"
-        onClick={() => read(b)}
       >
         {b.title}
       </a>
     );
   return (
-    <article className={seen ? "seen" : ""}>
-      <div className="meta">
-        <strong>{a.source}</strong> · {date(a)} {a.region && " · " + a.region}{" "}
-        {seen && " · Read"} {p.pins.includes(a.source) && " · Pinned"}
+    <article
+      className={"story" + (seen ? " seen" : "") + (lead ? " lead" : "")}
+    >
+      <div className="story-top">
+        {!p.compact &&
+          (sample ? (
+            <div className="art">
+              <Cover article={a} />
+            </div>
+          ) : (
+            <a
+              className="art"
+              tabIndex={-1}
+              aria-hidden="true"
+              href={a.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Cover article={a} />
+            </a>
+          ))}
+        <div className="copy">
+          <div className="meta">
+            <strong>{a.source}</strong> · {date(a)}{" "}
+            {a.region && " · " + a.region} {seen && " · Read"}{" "}
+            {p.pins.includes(a.source) && " · Pinned"}
+          </div>
+          <h2>{link(a)}</h2>
+          {a.byline && <p className="byline">By {a.byline}</p>}
+          <div className="tags">
+            {a.topics.slice(0, 2).map((t) => (
+              <span key={t}>{label(t)}</span>
+            ))}
+            {a.kind !== "Unknown" && <span>{a.kind}</span>}
+            {isLikelyPaywalled(a.url) && <span>May require subscription</span>}
+            {happy(a, p) && <span>Happy pick</span>}
+          </div>
+          {!sample && (
+            <a className="open" href={a.url} target="_blank" rel="noreferrer">
+              Read at {a.source} <ArrowUpRight size={17} />
+            </a>
+          )}
+        </div>
       </div>
-      <h2>{link(a)}</h2>
-      <div className="tags">
-        {a.topics.slice(0, 2).map((t) => (
-          <span key={t}>{label(t)}</span>
-        ))}
-        {a.kind !== "Unknown" && <span>{a.kind}</span>}
-        {isLikelyPaywalled(a.url) && <span>May require subscription</span>}
-        {happy(a, p) && <span>Happy pick</span>}
-      </div>
-      <div className="row">
+      <div className="row actions">
         <button aria-pressed={saved} onClick={() => star("saved", saved)}>
+          <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
           {saved ? "Bookmarked" : "Bookmark"}
         </button>
         <button aria-pressed={later} onClick={() => star("later", later)}>
+          <Clock size={17} />
           Read later
         </button>
         <button
@@ -86,6 +128,7 @@ export function StoryCard({
               : read(a)
           }
         >
+          <CheckCircle2 size={17} />
           {seen ? "Mark unread" : "Mark read"}
         </button>
         <button
@@ -105,6 +148,7 @@ export function StoryCard({
             })
           }
         >
+          <Radio size={17} />
           {tracked ? "Unfollow story" : "Follow story"}
         </button>
       </div>
@@ -134,7 +178,19 @@ export function StoryCard({
         </details>
       )}
       <details>
-        <summary>Source &amp; reading options</summary>
+        <summary>
+          <MoreHorizontal size={17} />
+          Source &amp; reading options
+        </summary>
+        {a.source === "Global Voices" && (
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href="https://creativecommons.org/licenses/by/3.0/"
+          >
+            Global Voices · CC BY 3.0 · original headline
+          </a>
+        )}
         <p>
           {a.source} · {a.kind} · {a.region || "Region unknown"} · {a.language}{" "}
           · {date(a)}
