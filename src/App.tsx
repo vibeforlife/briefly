@@ -1,4 +1,5 @@
 // src/App.tsx
+import { AuthGate } from "./components/AuthGate";
 import { useEffect, useRef, useState } from "react";
 import type { NewsArticle } from "./services/newsApiService";
 import { fetchNews } from "./services/newsApiService";
@@ -54,7 +55,7 @@ const topics: { id: Topic; label: string }[] = [
 
 type ViewMode = "comfy" | "compact";
 
-function App() {
+function NewsApp() {
   const [selectedTopic, setSelectedTopic] = useState<Topic>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [articles, setArticles] = useState<NewsArticle[]>([]);
@@ -73,7 +74,8 @@ function App() {
   const [newPresetName, setNewPresetName] = useState("");
   const [showPresetInput, setShowPresetInput] = useState(false);
 
-  const cache = useRef<Record<string, NewsArticle[]>>({});
+  const cache = useRef<Record<string, {articles: NewsArticle[]; time: number}>>({});
+  const request = useRef<AbortController | null>(null);
 
   const theme = themes[themeMode];
   const isDark = themeMode === "dark";
@@ -109,6 +111,7 @@ function App() {
   const displayedArticles = applyFilters(articles);
 
   const toggleBookmark = async (article: NewsArticle) => {
+    if (!bookmarksLoaded || savingBookmarks) return;
     const next = isBookmarked(article)
       ? bookmarks.filter((b) => b.url !== article.url)
       : [...bookmarks, article];
@@ -117,6 +120,8 @@ function App() {
       setSavingBookmarks(true);
       await saveBookmarks(next);
     } catch (e) {
+      setBookmarks(bookmarks);
+      setError("Could not save bookmark. Please retry.");
       console.error("Failed to save bookmarks", e);
     } finally {
       setSavingBookmarks(false);
@@ -139,22 +144,30 @@ function App() {
 
   const loadNews = async (forceRefresh = false) => {
     const cacheKey = `${selectedTopic}__${searchTerm}`;
-    if (!forceRefresh && cache.current[cacheKey]) {
-      setArticles(cache.current[cacheKey]);
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const cached = cache.current[cacheKey];
+    if (!forceRefresh && cached && Date.now() - cached.time < 300000) {
+      setError(null);
+      setLoading(false);
+      setArticles(cached.articles);
       return;
     }
 
     try {
       setLoading(true);
       setError(null);
-      const result = await fetchNews({ topic: selectedTopic, searchTerm });
-      cache.current[cacheKey] = result;
+      const result = await fetchNews({ topic: selectedTopic, searchTerm, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      cache.current[cacheKey] = {articles: result, time: Date.now()};
       setArticles(result);
     } catch (e) {
+      if (controller.signal.aborted) return;
       console.error(e);
       setError("Failed to load news. Please try again.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -202,7 +215,7 @@ function App() {
       })
       .catch((e) => {
         console.error("Error loading saved data", e);
-        setBookmarksLoaded(true);
+        setError("Could not load saved items. Reload before saving.");
       });
   }, []);
 
@@ -507,4 +520,4 @@ function App() {
   );
 }
 
-export default App;
+export default function App() { return <AuthGate>{uid => <NewsApp key={uid} />}</AuthGate>; }
