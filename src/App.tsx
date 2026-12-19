@@ -1,4 +1,5 @@
 // src/App.tsx
+import { diverseBriefing } from "./services/briefing";
 import { groupStories } from "./services/storyGroups";
 import { isHappyNews } from "./services/happyNews";
 import { FamilyList } from "./components/FamilyList";
@@ -40,7 +41,8 @@ type Topic =
   | "sports"
   | "environment"
   | "entertainment"
-  | "canada";
+  | "canada"
+  | "palestine";
 
 const topics: { id: Topic; label: string }[] = [
   { id: "all", label: "All news" },
@@ -55,6 +57,7 @@ const topics: { id: Topic; label: string }[] = [
   { id: "environment", label: "Environment" },
   { id: "entertainment", label: "Entertainment" },
   { id: "canada", label: "Canada" },
+  { id: "palestine", label: "Palestine & Israel" },
 ];
 
 type ViewMode = "comfy" | "compact";
@@ -133,7 +136,7 @@ function NewsApp({uid}: {uid: string}) {
   const filteredArticles = applyFilters(articles).filter(a => (!newOnly || Date.parse(a.publishedAt) > previousVisit) && (historyOnly ? readUrls.includes(a.url) : (!hideRead || !readUrls.includes(a.url))));
   const followedTerms = followed.toLowerCase().split(",").map(t=>t.trim()).filter(Boolean);
   const matching = followingOnly ? filteredArticles.filter(a=>followedTerms.some(t=> (a.title+" "+(a.description||"")).toLowerCase().includes(t))) : filteredArticles;
-  const displayedArticles = briefing ? matching.slice(0, 15) : matching;
+  const displayedArticles = briefing ? diverseBriefing(matching,15) : matching;
   const storyGroups = perspectives ? groupStories(displayedArticles).filter(g=>g.length>1) : [];
 
   const toggleBookmark = async (article: NewsArticle) => {
@@ -359,7 +362,7 @@ function NewsApp({uid}: {uid: string}) {
             <button style={btn(happy)} aria-pressed={happy} onClick={() => {localStorage.setItem(preferenceKey, String(!happy)); setHappy(!happy);}}>☀ Happy News</button>
             <button style={btn(briefing)} aria-pressed={briefing} onClick={() => setBriefing(!briefing)}>Quick catch-up</button>
             <button style={btn(newOnly)} aria-pressed={newOnly} onClick={() => setNewOnly(!newOnly)}>What’s New</button>
-            {briefing && <small>Up to 15 headlines from your current filters.</small>}
+            {briefing && <small>Up to 15 headlines, prioritizing publisher diversity within your current filters.</small>}
             <button style={btn(false)} onClick={()=>{if(window.confirm("Clear your local reading history?"))setReadUrls([]);}}>Clear history</button>
             <button style={btn(historyOnly)} aria-pressed={historyOnly} onClick={()=>setHistoryOnly(!historyOnly)}>Read history (current feed)</button>
             <button style={btn(hideRead)} aria-pressed={hideRead} onClick={()=>setHideRead(!hideRead)}>Hide read</button>
