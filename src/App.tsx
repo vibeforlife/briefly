@@ -422,10 +422,22 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                       {news.length} new interest matches since your last visit
                     </p>
                   )}
-                  {mode === "Local" && !p.local && (
+                  {mode.startsWith("Local") && !p.local && (
                     <button onClick={() => go("Settings")}>
                       Set local places
                     </button>
+                  )}
+                  {mode === "Local essentials" && (
+                    <p>
+                      Public services matched by place and headline keywords.
+                      For emergency alerts, check local authorities.
+                    </p>
+                  )}
+                  {mode === "Learning" && (
+                    <p>
+                      Unread explainers, research and science from a mix of
+                      publishers.
+                    </p>
                   )}
                   {mode === "Trending" && (
                     <div className="row">
@@ -439,8 +451,8 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                   )}
                   {mode === "Reading week" && (
                     <p>
-                      {list.length} distinct reads in seven days ·{" "}
-                      {new Set(list.map((a) => a.source)).size} publishers
+                      {results.length} distinct reads in seven days ·{" "}
+                      {new Set(results.map((a) => a.source)).size} publishers
                     </p>
                   )}
                   {mode === "What’s new" && !previous && (

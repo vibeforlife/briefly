@@ -49,7 +49,7 @@ with sync_playwright() as playwright:
         for section in ("Library","Stories","Sources","Family","Settings","Feed"):
             click(section)
             check_width()
-        for mode in ("Quick catch-up","Daily briefing","Related coverage","Slow news","Deep dive","Discovery","Solutions","Trending","Latest"):
+        for mode in ("Quick catch-up","Daily briefing","Related coverage","Slow news","Learning","Deep dive","Discovery","Solutions","Trending","Latest"):
             field("Reading mode").select_option(mode)
             assert page.locator("article").count()>0, mode
             check_width()
@@ -81,6 +81,10 @@ with sync_playwright() as playwright:
     assert page.locator("article").count()>=2
     field('Reading mode').select_option("Local")
     assert page.locator("article").count()>=2
+    field('Reading mode').select_option("Local essentials")
+    expect(page.locator("article")).to_have_count(1)
+    field('Reading mode').select_option("Reading week")
+    expect(page.get_by_text("1 distinct reads",exact=False)).to_be_visible()
     page.locator('header button').first.click()
     page.reload()
     expect(page.locator('header button').first).to_have_attribute("aria-pressed","true")
@@ -148,6 +152,34 @@ with sync_playwright() as playwright:
     page.route('**/api/feed',lambda r:r.fulfill(status=503,body='{}'))
     click('Refresh')
     expect(page.get_by_role("alert")).to_contain_text("previous results")
+    page.reload()
+    expect(page.get_by_role('alert')).to_contain_text('Retry')
+    click("Library")
+    expect(page.locator("article")).to_have_count(0)
+    page.unroute("**/api/feed")
+    click("Feed")
+    click("Refresh")
+    expect(page.get_by_text("29 stories")).to_be_visible()
+    page.get_by_text("Source & reading options").first.click()
+    click("Snooze 24h")
+    expect(page.get_by_text("26 stories")).to_be_visible()
+    click("Settings")
+    click("Resume City Journal")
+    click("Hide graphic headlines")
+    click("Hide read")
+    click("In-app interest alerts")
+    field("Daily reading goal (0 disables)").fill("4")
+    click("Feed")
+    expect(page.get_by_text("28 stories")).to_be_visible()
+    click("Mark read")
+    expect(page.get_by_text("27 stories")).to_be_visible()
+    expect(page.get_by_role("progressbar")).to_have_attribute("value","1")
+    click("Library")
+    click("History")
+    page.once("dialog",lambda dialog:dialog.accept())
+    click("Clear history")
+    expect(page.locator('article')).to_have_count(0)
+    print("Cold failure, recovery, snooze, filtering, progress and history")
     assert not blocked,blocked
     assert not errors,errors
     print("Stale fallback, zero external requests and no runtime exceptions")

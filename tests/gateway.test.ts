@@ -169,3 +169,56 @@ test("rate windows, disabled worker and unique unapproved directory", async () =
     registry.length >= 80 && registry.every((r) => !r.enabled && !r.feed),
   );
 });
+test("observation date is not publication and provider errors are isolated", () => {
+  const s = { ...rss, provider: "gdelt" as const };
+  const [article] = parse(
+    s,
+    JSON.stringify({
+      articles: [
+        {
+          url: "https://example.org/item",
+          domain: "example.org",
+          title: "Study",
+          seendate: "20250201T120000Z",
+        },
+      ],
+    }),
+  );
+  assert.equal(article.publishedAt, "");
+  assert.equal(article.source, "example.org");
+  assert.throws(() =>
+    parse(s, JSON.stringify({ status: "error", articles: [] })),
+  );
+});
+test("timeouts defer retry and missing credentials never reach the network", async () => {
+  let attempts = 0;
+  const result = await aggregate(
+    [rss, { ...rss, provider: "guardian", id: "guardian" }],
+    memory(),
+    {},
+    async (_, init) => {
+      attempts++;
+      assert.equal(init?.redirect, "error");
+      assert.ok(init?.signal);
+      throw new DOMException("Timeout", "TimeoutError");
+    },
+  );
+  assert.equal(attempts, 1);
+  assert.ok(result.health.every((h) => h.state === "failed"));
+});
+test("endpoint requires an explicit development stage and a nonempty allowlist", async () => {
+  const token = "fixture".repeat(6);
+  const request = new Request("https://example.org/feed", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  for (const [stage, code] of [
+    ["production", 403],
+    ["isolated-development", 503],
+  ]) {
+    const answer = await worker.fetch(request, {
+      STAGE: stage,
+      INTERNAL_TOKEN: token,
+    } as never);
+    assert.equal(answer.status, code);
+  }
+});

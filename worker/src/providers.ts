@@ -120,7 +120,6 @@ export function parse(s: Source, body: string): Article[] {
         a.updated ??
         a.publishedAt ??
         a.webPublicationDate ??
-        a.seendate ??
         a.date,
     );
     const date = raw.replace(

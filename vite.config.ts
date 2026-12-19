@@ -6,6 +6,16 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     strictPort: true,
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "**/.dev.vars*",
+        "**/*.{crt,pem}",
+        "**/.git/**",
+        "**/.wrangler/**",
+      ],
+    },
     headers: {
       "Content-Security-Policy":
         "connect-src 'self' ws://127.0.0.1:5173 http://127.0.0.1:8080 http://127.0.0.1:9099; object-src 'none'; base-uri 'self'",

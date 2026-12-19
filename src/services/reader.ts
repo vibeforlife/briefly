@@ -185,6 +185,8 @@ export const modes = [
   "Slow news",
   "Solutions",
   "Local",
+  "Local essentials",
+  "Learning",
   "Discovery",
   "Trending",
   "Reading week",
@@ -261,6 +263,26 @@ export function rank(
       );
     case "Local":
       return feed.filter((a) => matches(a, p.local));
+    case "Local essentials":
+      return feed.filter(
+        (a) =>
+          matches(a, p.local) &&
+          /\b(hospitals?|clinics?|transit|schools?|closures?|outages?|water|power|advisory|evacuation|vaccines?|shelters?)\b/i.test(
+            a.title,
+          ),
+      );
+    case "Learning":
+      return diverseBriefing(
+        feed.filter(
+          (a) =>
+            !read(a) &&
+            (/\b(explained|guide|how|history|explainer|research|study|tutorial)\b/i.test(
+              a.title,
+            ) ||
+              a.topics.includes("science")),
+        ),
+        8,
+      );
     case "Discovery":
       return diverseBriefing(
         feed.filter(
