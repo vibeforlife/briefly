@@ -15,7 +15,10 @@ export default {
   let feeds:Feed[];
   try { feeds=JSON.parse(env.APPROVED_FEEDS || "[]"); if(!Array.isArray(feeds)) throw Error(); } catch {return respond({error:"Invalid feed registry"},503);}
   const topic=url.searchParams.get("topic") || "all";
-  const selected=feeds.filter(f=>topic==="all"||topic==="top"||f.topics.includes(topic)).slice(0,20);
+  if(!/^(all|top|politics|world|technology|business|science|health|sports|environment|entertainment|canada|palestine)$/.test(topic))return respond({error:"Invalid topic"},400);
+  const eligible=feeds.filter(f=>topic==="all"||topic==="top"||f.topics.includes(topic));
+  const offset=Math.floor(Date.now()/600000)*20 % Math.max(1,eligible.length);
+  const selected=[...eligible.slice(offset),...eligible.slice(0,offset)].slice(0,20);
   if(!selected.length) return respond({error:"No approved feeds configured for topic"},503);
   const results=await Promise.allSettled(selected.map(async f=>{
    if(new URL(f.url).protocol!=="https:") throw Error("HTTPS required");
@@ -35,6 +38,7 @@ export default {
    });
   }));
   if(results.every(r=>r.status==="rejected"))return respond({error:"All feeds unavailable"},502);
-  return respond(results.flatMap(r=>r.status==="fulfilled"?r.value:[]));
+  const articles=results.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+  return new Response(JSON.stringify(articles),{headers:{...headers,"Cache-Control":"public, max-age=300"}});
  }
 };
