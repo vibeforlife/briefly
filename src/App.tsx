@@ -14,6 +14,7 @@ import {
   visible,
   matches,
   modes,
+  modeItems,
   preferred,
   rank,
   track,
@@ -111,14 +112,19 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
     (!publisher || a.source === publisher) &&
     (!query.trim() || matches(a, query)) &&
     (["all", "top"].includes(topic) || a.topics.includes(topic));
-  const list = library ? entries : items;
+  const list = library ? entries : modeItems(items, mode, p);
   const subset = list.filter(matching);
   const ranked = library
     ? subset
     : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
   const filtered = mode === "Reading week" ? ranked.filter(matching) : ranked;
   const [limit, more] = useState(30);
-  const results = topic === "top" ? diverseBriefing(filtered, 8) : filtered;
+  const results =
+    topic !== "top"
+      ? filtered
+      : !library && (mode === "Pinned first" || mode === "Following")
+        ? filtered.slice(0, 8)
+        : diverseBriefing(filtered, 8);
   const read = (article: Article) =>
     set((old) => ({
       ...old,
@@ -417,6 +423,18 @@ function Reader({ uid, store }: { uid: string; store: Store }) {
                       Refresh
                     </button>
                   </div>
+                  {mode === "Pinned first" && (
+                    <p>
+                      Bookmarks first, then pinned publishers, then other
+                      stories.
+                    </p>
+                  )}
+                  {mode === "Following" && (
+                    <p>
+                      Followed stories first, then related coverage and matches
+                      for your publishers, topics and keywords.
+                    </p>
+                  )}
                   {p.alerts && news.length > 0 && (
                     <p role="status">
                       {news.length} new interest matches since your last visit

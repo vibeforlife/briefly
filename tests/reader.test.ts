@@ -7,6 +7,7 @@ import {
   decode,
   happy,
   rank,
+  modeItems,
   track,
   visible,
 } from "../src/services/reader";
@@ -128,4 +129,34 @@ test("shared notes require explicit selection and valid authorship", () => {
   const next = change(f, "B", "share", "", item);
   assert.throws(() => change(next, "C", "unshare", "one"));
   assert.equal(change(next, "A", "unshare", "one").items.length, 0);
+});
+test("bookmarks outrank pinned sources, retain archived stories and respect filters", () => {
+  const p = empty();
+  const other = { ...b, url: "https://example.org/3", source: "C" };
+  p.saved = [a];
+  p.pins = ["B"];
+  const mode = "Pinned first";
+  assert.deepEqual(rank(modeItems([other, b], mode, p), mode, p, 0, now), [
+    a,
+    b,
+    other,
+  ]);
+  p.blocked = ["A"];
+  assert.deepEqual(rank(modeItems([other, b, a], mode, p), mode, p, 0, now), [
+    b,
+    other,
+  ]);
+  p.saved = [];
+  assert.deepEqual(modeItems([other, b], mode, p), [other, b]);
+});
+test("Following keeps the original story ahead of coverage and interest matches until unfollowed", () => {
+  const p = empty();
+  const other = { ...b, url: "https://example.org/3", source: "C" };
+  p.publishers = ["C"];
+  p.stories = [{ seed: a, items: [b, a], seen: [] }];
+  const following = () =>
+    rank(modeItems([other, b], "Following", p), "Following", p, 0, now);
+  assert.deepEqual(following(), [a, b, other]);
+  p.stories = [];
+  assert.deepEqual(following(), [other]);
 });

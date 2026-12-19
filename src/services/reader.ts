@@ -1,6 +1,7 @@
 import { related } from "./coverage";
 import {
   canonicalUrl,
+  newest,
   similar,
   time,
   merge,
@@ -218,6 +219,20 @@ function briefing(feed: Article[], p: Profile, limit = 10) {
     limit,
   );
 }
+// Keep explicitly saved stories available after they leave the current feed.
+export function modeItems(items: Article[], mode: string, p: Profile) {
+  const retained =
+    mode === "Pinned first"
+      ? p.saved
+      : mode === "Following"
+        ? p.stories.flatMap((s) => [s.seed, ...s.items])
+        : [];
+  if (!retained.length) return items;
+  const unique = new Map(retained.map((a) => [a.url, a]));
+  for (const a of items) unique.set(a.url, a);
+  return [...unique.values()].sort(newest);
+}
+
 export function rank(
   items: Article[],
   mode: string,
@@ -241,8 +256,17 @@ export function rank(
       );
     case "What’s new":
       return feed.filter((a) => time(a) > previous);
-    case "Following":
-      return feed.filter((a) => preferred(a, p));
+    case "Following": {
+      const seeds = new Set(p.stories.map((s) => s.seed.url));
+      const coverage = new Set(
+        p.stories.flatMap((s) => s.items.map((a) => a.url)),
+      );
+      const priority = (a: Article) =>
+        seeds.has(a.url) ? 2 : coverage.has(a.url) ? 1 : 0;
+      return feed
+        .filter((a) => priority(a) > 0 || preferred(a, p))
+        .sort((a, b) => priority(b) - priority(a));
+    }
     case "Related coverage":
       return feed.filter((a) => related(a, feed).length);
     case "Deep dive":
@@ -298,11 +322,12 @@ export function rank(
       return p.history
         .filter((r) => r.at > now - 604800000 && visible(r.article, p, now))
         .map((r) => r.article);
-    case "Pinned first":
-      return feed.sort(
-        (a, b) =>
-          Number(p.pins.includes(b.source)) - Number(p.pins.includes(a.source)),
-      );
+    case "Pinned first": {
+      const saved = new Set(p.saved.map((a) => a.url));
+      const priority = (a: Article) =>
+        saved.has(a.url) ? 2 : p.pins.includes(a.source) ? 1 : 0;
+      return feed.sort((a, b) => priority(b) - priority(a));
+    }
     default:
       return feed;
   }
