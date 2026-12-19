@@ -91,6 +91,18 @@ function xmlRows(xml: string) {
       maxNestedTags: 40,
     }).parse(xml),
   );
+  if (tree.urlset && obj(tree.urlset).url) {
+    return list(obj(tree.urlset).url).map((entry) => {
+      const news = obj(obj(entry).news);
+      return {
+        link: obj(entry).loc,
+        title: news.title,
+        pubDate: news.publication_date,
+        language: obj(news.publication).language,
+      };
+    });
+  }
+  if (tree.RDF && obj(tree.RDF).item) return list(obj(tree.RDF).item);
   const channel = obj(obj(tree.rss).channel);
   if (!tree.feed && !obj(tree.rss).channel) throw Error("Unknown format");
   return list(channel.item ?? obj(tree.feed).entry);

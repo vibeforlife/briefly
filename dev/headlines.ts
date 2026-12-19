@@ -57,7 +57,12 @@ export function topicsFor(p: Publisher, title: string) {
 export function headlines(p: Publisher, base: string, html: string) {
   const result = new Map<string, Article>();
   for (const node of descendants(parse(html))) {
-    if (!/^h[1234]$/.test(node.nodeName)) continue;
+    const labeled =
+      attr(node, "itemprop") === "headline" ||
+      /(?:^|[ _-])(?:headline|story-title|entry-title|post-title|article-title)(?:[ _-]|$)/i.test(
+        attr(node, "class") || "",
+      );
+    if (!/^h[123456]$/.test(node.nodeName) && !labeled) continue;
     let anchor: Node | undefined, article: Node | undefined;
     for (let n: Node | null = node; n && "parentNode" in n; n = n.parentNode) {
       if (n.nodeName === "a") anchor = n;

@@ -92,10 +92,37 @@ const direct: Record<string, string> = {
   "newslaundry.com": "https://www.newslaundry.com/feed",
   "thehindu.com": "https://www.thehindu.com/news/national/feeder/default.rss",
   "positive.news": "https://www.positive.news/feed/",
+  "972mag.com": "https://www.972mag.com/feed/",
+  "bellingcat.com": "https://www.bellingcat.com/feed/",
+  "technologyreview.com": "https://www.technologyreview.com/feed/",
+  "palestinechronicle.com": "https://www.palestinechronicle.com/feed/",
+  "sciencenews.org": "https://www.sciencenews.org/feed",
+  "yesmagazine.org": "https://www.yesmagazine.org/feed",
+  "timesofisrael.com": "https://www.timesofisrael.com/feed/",
+  "electronicintifada.net": "https://electronicintifada.net/rss.xml",
+  "scroll.in": "https://feeds.scroll.in/ScrollinArticles.rss",
+  "brecorder.com": "https://www.brecorder.com/feeds/latest-news",
+  "nationalobserver.com": "https://www.nationalobserver.com/front/rss",
   "theintercept.com": "https://theintercept.com/feed/",
   "thetyee.ca": "https://thetyee.ca/rss2.xml",
 };
 
+const sections: Record<string, string> = {
+  "icj-cij.org": "/home",
+  "icc-cpi.int": "/news",
+  "alhaq.org": "/",
+  "apnews.com": "/world-news",
+  "unrwa.org": "/newsroom/press-releases",
+  "cbc.ca": "/news",
+  "8am.media": "/eng/",
+  "thewire.in": "/",
+  "newarab.com": "/news",
+  "thenewhumanitarian.org": "/",
+  "elfaro.net": "/en/",
+  "reuters.com": "/world/",
+  "dhakatribune.com": "/",
+  "nature.com": "/nature/articles",
+};
 export async function check(p: Publisher) {
   const domain = p.website.slice(8);
   let state = "Website unavailable";
@@ -151,6 +178,39 @@ export async function check(p: Publisher) {
       return report("Connected · publisher homepage", home.url, articles);
   } catch {
     /* Isolate unavailable publishers. */
+  }
+  const section = sections[domain];
+  if (section) {
+    try {
+      const host = [
+        "apnews.com",
+        "8am.media",
+        "thewire.in",
+        "elfaro.net",
+      ].includes(domain)
+        ? domain
+        : "www." + domain;
+      const page = await request(p.website, "https://" + host + section, true);
+      const articles = headlines(p, page.url, page.body);
+      if (articles.length)
+        return report("Connected · news section", page.url, articles);
+    } catch {
+      /* Retry during the next scheduled build. */
+    }
+  }
+  // Some publishers advertise a dedicated Google News XML sitemap instead of RSS.
+  try {
+    const index = await request(p.website, p.website + "/robots.txt");
+    const match = index.body.match(
+      /^sitemap:\s*(https:\/\/[^\s#]*news[^\s#]*\.xml)\s*$/im,
+    );
+    if (match) {
+      const href = owned(p.website, match[1]);
+      const result = await feed(href);
+      if (result) return { ...result, state: "Connected · news sitemap" };
+    }
+  } catch {
+    /* No supported publisher-provided sitemap. */
   }
   return report(state);
 }

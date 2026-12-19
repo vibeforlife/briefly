@@ -381,6 +381,17 @@ function Reader({
                         </a>{" "}
                         · {r.kind} · {r.region} {r.country}
                       </p>
+                      {count && (
+                        <button
+                          onClick={() => {
+                            navigate("Feed");
+                            choose("Latest");
+                            filter(r.name);
+                          }}
+                        >
+                          Show stories from {r.name}
+                        </button>
+                      )}
                       {report && (
                         <p>
                           {report.state} · Checked{" "}
@@ -691,7 +702,7 @@ function Reader({
                   onChange={(e) => filter(e.target.value)}
                 >
                   <option value="">All publishers</option>
-                  {[...new Set(list.map((a) => a.source))].map((s) => (
+                  {[...new Set(list.map((a) => a.source))].sort().map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>

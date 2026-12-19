@@ -135,3 +135,41 @@ test("owner permission enables ordinary RSS without a Creative Commons tag", asy
   assert.equal(result.articles[0].source, site.name);
   assert.equal(result.articles[0].license, undefined);
 });
+
+import { parse as parseFeed } from "../worker/src/providers";
+test("RSS 1.0 items are siblings of the channel", () => {
+  const rss =
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel/><item><title>Study of water resources</title><link>https://www.nature.com/articles/example</link></item></rdf:RDF>';
+  assert.equal(
+    parseFeed(
+      {
+        provider: "rss",
+        name: "Nature",
+        id: "nature.com",
+        limit: 1,
+        timeout: 500,
+      },
+      rss,
+    )[0].title,
+    "Study of water resources",
+  );
+});
+test("publisher news sitemaps require an actual headline", () => {
+  const body =
+    '<urlset xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"><url><loc>https://example.org/post</loc><news:news><news:title>First report</news:title><news:publication_date>2025-01-12</news:publication_date></news:news></url><url><loc>https://example.org/other</loc></url></urlset>';
+  const rows = parseFeed(
+    {
+      provider: "rss",
+      name: "Example",
+      id: "example.org",
+      limit: 1,
+      timeout: 500,
+    },
+    body,
+  );
+  assert.deepEqual(
+    rows.map((x) => x.title),
+    ["First report"],
+  );
+  assert.equal(rows[0].publishedAt, "2025-01-12T00:00:00.000Z");
+});

@@ -54,7 +54,7 @@ jobs:
           const { appendFileSync } = require('node:fs')
           const sources = new Set(articles.map(a => a.source))
           const summary = [
-            sources.size + ' publishers',
+            directory.filter(d => d.endpoint).length + Number(sources.has('Global Voices')) + '/87 publishing' + (sources.has('NASA') ? ' plus NASA' : ''),
             articles.length + ' stories',
             articles.filter(a => a.image).length + ' photos',
             directory.filter(d => d.state.endsWith('homepage')).length + ' via homepages',
