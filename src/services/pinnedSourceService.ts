@@ -1,13 +1,17 @@
 // src/services/pinnedSourceService.ts
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { db, auth } from "../firebase";
 import type { UserPrefsDoc } from "./presetService";
 
-const REF = doc(db, "userPrefs", "owner");
+function ref() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Sign in required");
+  return doc(db, "userPrefs", uid);
+}
 
 export async function loadPinnedSources(): Promise<string[]> {
   try {
-    const snap = await getDoc(REF);
+    const snap = await getDoc(ref());
     if (!snap.exists()) return [];
     const data = snap.data() as UserPrefsDoc;
     return data.pinnedSources ?? [];
@@ -23,7 +27,7 @@ export async function savePinnedSources(domains: string[]): Promise<void> {
       pinnedSources: domains,
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(REF, payload, { merge: true });
+    await setDoc(ref(), payload, { merge: true });
   } catch (e) {
     console.error("savePinnedSources Firestore error", e);
     throw e;
