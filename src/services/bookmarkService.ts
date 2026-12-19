@@ -1,6 +1,6 @@
 // src/services/bookmarkService.ts
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { db, auth } from "../firebase";
 import type { NewsArticle } from "./newsApiService";
 
 export type BookmarkDoc = {
@@ -8,11 +8,15 @@ export type BookmarkDoc = {
   updatedAt?: string;
 };
 
-const REF = doc(db, "bookmarks", "owner");
+function ref() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Sign in required");
+  return doc(db, "bookmarks", uid);
+}
 
 export async function loadBookmarks(): Promise<NewsArticle[]> {
   try {
-    const snap = await getDoc(REF);
+    const snap = await getDoc(ref());
     if (!snap.exists()) return [];
     const data = snap.data() as BookmarkDoc;
     return data.articles ?? [];
@@ -28,7 +32,7 @@ export async function saveBookmarks(articles: NewsArticle[]): Promise<void> {
       articles,
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(REF, payload, { merge: true });
+    await setDoc(ref(), payload, { merge: true });
   } catch (e) {
     console.error("saveBookmarks Firestore error", e);
     throw e;
