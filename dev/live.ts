@@ -10,6 +10,20 @@ export const liveSources: Source[] = [
     topics: ["world"],
     kind: "Journalism",
   },
+  ...Object.entries({
+    canada: "world/north-america/canada",
+    palestine: "world/middle-east-north-africa/palestine",
+    health: "topics/health",
+    business: "topics/economics-business",
+    environment: "topics/environment",
+    technology: "topics/technology",
+  }).map(([topic, path]) => ({
+    id: "global-voices-" + topic,
+    name: "Global Voices",
+    feed: "https://globalvoices.org/-/" + path + "/feed/",
+    topics: [topic, "world"],
+    kind: "Journalism",
+  })),
   {
     id: "conversation-global",
     name: "The Conversation",

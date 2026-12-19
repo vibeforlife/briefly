@@ -135,7 +135,7 @@ export function parse(s: Source, body: string): Article[] {
       .map((v) => clean(obj(v).name ?? v))
       .filter(Boolean)
       .join(", ");
-    if (s.id === "global-voices" && !byline) continue;
+    if (s.name === "Global Voices" && !byline) continue;
     const attribution = clean(
       obj(a.source).name ?? a.source_name ?? a.domain ?? a.source,
     ).slice(0, 90);
