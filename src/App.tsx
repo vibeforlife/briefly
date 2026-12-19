@@ -359,6 +359,7 @@ function NewsApp({uid}: {uid: string}) {
             <button style={btn(briefing)} aria-pressed={briefing} onClick={() => setBriefing(!briefing)}>Quick catch-up</button>
             <button style={btn(newOnly)} aria-pressed={newOnly} onClick={() => setNewOnly(!newOnly)}>What’s New</button>
             {briefing && <small>Up to 15 headlines from your current filters.</small>}
+            <button style={btn(false)} onClick={()=>{if(window.confirm("Clear your local reading history?"))setReadUrls([]);}}>Clear history</button>
             <button style={btn(hideRead)} aria-pressed={hideRead} onClick={()=>setHideRead(!hideRead)}>Hide read</button>
             <button style={btn(perspectives)} aria-pressed={perspectives} onClick={()=>setPerspectives(!perspectives)}>Related coverage</button>
             <button style={btn(followingOnly)} aria-pressed={followingOnly} onClick={()=>setFollowingOnly(!followingOnly)}>Following</button>
@@ -367,7 +368,7 @@ function NewsApp({uid}: {uid: string}) {
             {happy && <small>Rule-based positive news filter; may miss stories.</small>}
           </div>
           {perspectives && <section aria-label="Related coverage"><h2>Potentially related stories</h2><p>Headline similarity only; not independent corroboration.</p>{storyGroups.length===0 && <p>No matching groups in this feed.</p>}{storyGroups.map(g=><details key={g[0].url}><summary>{g[0].title} ({g.length} articles)</summary>{g.map(a=><p key={a.url}><a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> — {a.source}</p>)}</details>)}</section>}
-          <div onClickCapture={e=>{const target=e.target as HTMLElement;const link=target.closest("a[href]") as HTMLAnchorElement|null;if(link && displayedArticles.some(a=>a.url===link.href))markRead(link.href);}}>
+          <div onClickCapture={e=>{const target=e.target as HTMLElement;const link=target.closest("a[href]") as HTMLAnchorElement|null;if(target.closest("button, img"))return; const url=link?.getAttribute("href") || target.closest("[data-article-url]")?.getAttribute("data-article-url");if(url && displayedArticles.some(a=>a.url===url))markRead(url);}}>
           <ArticleList
             articles={displayedArticles}
             loading={loading}
