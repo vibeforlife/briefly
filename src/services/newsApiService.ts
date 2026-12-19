@@ -14,6 +14,7 @@ export type NewsArticle = {
 const proxy = import.meta.env.VITE_NEWS_PROXY_BASE || "https://briefly-news-proxy.listen2meagain25.workers.dev";
 const categories = new Set(["technology", "business", "science", "health", "sports", "entertainment"]);
 const keywords: Record<string, string> = {
+  palestine: "Palestine OR Gaza OR Israel OR West Bank",
   politics: "politics OR election OR government",
   world: "international OR diplomacy OR geopolitics",
   environment: "climate OR environment OR conservation",
