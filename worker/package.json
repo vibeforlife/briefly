@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --local",
-    "build": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --outdir dist"
+    "dev": "XDG_CONFIG_HOME=\"$PWD/node_modules/.config\" WRANGLER_SEND_METRICS=false wrangler dev --local --ip 127.0.0.1",
+    "build": "XDG_CONFIG_HOME=\"$PWD/node_modules/.config\" WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
     "fast-xml-parser": "^5.3.0"

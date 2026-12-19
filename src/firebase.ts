@@ -1,18 +1,14 @@
-// src/firebase.ts
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeApp } from "@firebase/app";
+import { connectAuthEmulator, getAuth } from "@firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "@firebase/firestore";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyA4TGgwwP5tLtoArVmUnzGtHg5cEuim8z0",
-  authDomain: "briefly4u.firebaseapp.com",
-  projectId: "briefly4u",
-  storageBucket: "briefly4u.firebasestorage.app",
-  messagingSenderId: "522457293490",
-  appId: "1:522457293490:web:c1a14c4046cf8b1f099fab",
-};
-
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
-
+// No fallback to deployed services, even when a local emulator is down.
+const app = initializeApp({
+  projectId: "demo-briefly",
+  apiKey: "demo-only",
+  authDomain: "localhost",
+});
 export const auth = getAuth(app);
+connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+export const db = getFirestore(app);
+connectFirestoreEmulator(db, "127.0.0.1", 8080);

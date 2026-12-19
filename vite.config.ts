@@ -15,6 +15,12 @@ export default defineConfig({
     react(),
     {
       name: "isolated-news",
+      configurePreviewServer(server) {
+        server.middlewares.use("/briefly/api/feed", async (_req, res) => {
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ ...(await fixtures()), sample: true }));
+        });
+      },
       configureServer(server) {
         server.middlewares.use("/briefly/api/feed", async (req, res) => {
           res.setHeader("Content-Type", "application/json");
@@ -35,7 +41,8 @@ export default defineConfig({
               });
               if (!result.ok) throw Error();
               res.end(JSON.stringify(await result.json()));
-            } else res.end(JSON.stringify(await fixtures()));
+            } else
+              res.end(JSON.stringify({ ...(await fixtures()), sample: true }));
           } catch {
             res.statusCode = 503;
             res.end("{}");

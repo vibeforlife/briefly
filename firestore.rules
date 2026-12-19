@@ -1,25 +1,44 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function owner(uid) { return signedIn() && request.auth.uid == uid && uid != 'owner'; }
-    function member(g) { return signedIn() && exists(/databases/$(database)/documents/families/$(g)/members/$(request.auth.uid)); }
-    function admin(g) { return signedIn() && get(/databases/$(database)/documents/families/$(g)).data.owner == request.auth.uid; }
-    match /bookmarks/{uid} { allow read, write: if owner(uid); }
-    match /userPrefs/{uid} { allow read, write: if owner(uid); }
-    match /families/{g} {
-      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      allow read: if member(g);
-      match /members/{uid} {
-        allow read: if member(g);
-        allow create: if signedIn() && getAfter(/databases/$(database)/documents/families/$(g)).data.owner == request.auth.uid && request.resource.data.uid == uid;
-        allow delete: if admin(g) && uid != request.auth.uid;
-      }
-      match /articles/{id} {
-        allow read: if member(g);
-        allow create: if member(g) && request.resource.data.addedBy == request.auth.uid && request.resource.data.title is string && request.resource.data.url is string;
-        allow delete: if member(g) && (admin(g) || resource.data.addedBy == request.auth.uid);
-      }
-    }
+ match /databases/{database}/documents {
+  function signed() {return request.auth != null && request.auth.uid != 'owner';}
+  function self(uid) {return signed() && uid == request.auth.uid;}
+  function admin(g) {return signed() && get(/databases/$(database)/documents/families/$(g)).data.owner == request.auth.uid;}
+  function member(g) {return signed() && exists(/databases/$(database)/documents/families/$(g)/members/$(request.auth.uid));}
+  match /profiles/{uid} {
+   allow get: if self(uid);
+   allow create, update: if self(uid) && request.resource.data.keys().hasOnly(['payload']) && request.resource.data.payload is string && request.resource.data.payload.size() < 700000;
   }
+  match /bookmarks/{uid} {allow get: if self(uid);}
+  match /userPrefs/{uid} {allow get: if self(uid);}
+  match /families/{g} {
+   allow create: if signed() && request.resource.data.keys().hasOnly(['owner']) && request.resource.data.owner == request.auth.uid;
+   allow get: if member(g);
+   match /invites/{uid} {
+    allow get: if self(uid) || admin(g);
+    allow list: if admin(g);
+    allow create: if admin(g) && uid != request.auth.uid && !exists(/databases/$(database)/documents/families/$(g)/members/$(uid)) && request.resource.data == {'uid':uid};
+    allow delete: if admin(g) || self(uid);
+   }
+   match /members/{uid} {
+    allow read: if member(g);
+    allow create: if self(uid) && request.resource.data == {'uid':uid} &&
+     (getAfter(/databases/$(database)/documents/families/$(g)).data.owner == uid ||
+      (exists(/databases/$(database)/documents/families/$(g)/invites/$(uid)) &&
+       !existsAfter(/databases/$(database)/documents/families/$(g)/invites/$(uid))));
+    allow delete: if admin(g) && !self(uid);
+   }
+   match /articles/{id} {
+    allow read: if member(g);
+    allow create: if member(g) && request.resource.data.keys().hasOnly(['url','title','source','note','addedBy','created']) &&
+      self(request.resource.data.addedBy) && request.resource.data.created == request.time &&
+      request.resource.data.title is string && request.resource.data.title.size() <= 300 &&
+      request.resource.data.source is string && request.resource.data.source.size() <= 100 &&
+      request.resource.data.note is string && request.resource.data.note.size() <= 500 &&
+      request.resource.data.url is string && request.resource.data.url.size() <= 2048 &&
+      request.resource.data.url.matches('https?://[a-zA-Z0-9.-]+[.][a-zA-Z]+(/.*)?');
+    allow delete: if member(g) && (admin(g) || self(resource.data.addedBy));
+   }
+  }
+ }
 }

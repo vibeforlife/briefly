@@ -1,0 +1,214 @@
+import { related } from "../services/coverage";
+import { type Article, canonicalUrl, label, newest } from "../../shared/news";
+import { type Profile, toggle, happy, visible } from "../services/reader";
+import { isLikelyPaywalled } from "../services/paywallService";
+
+export type Update = (patch: Partial<Profile>) => void;
+function date(a: Article) {
+  return a.publishedAt
+    ? new Date(a.publishedAt).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "Date unavailable";
+}
+export function StoryCard({
+  a,
+  p,
+  update,
+  feed,
+  read,
+  now,
+}: {
+  a: Article;
+  p: Profile;
+  update: Update;
+  feed: Article[];
+  read: (a: Article) => void;
+  now: number;
+}) {
+  const saved = p.saved.some((b) => b.url === a.url),
+    later = p.later.some((b) => b.url === a.url),
+    seen = p.history.some((h) => h.article.url === a.url);
+  const star = (k: "saved" | "later", on: boolean) =>
+    update({ [k]: on ? p[k].filter((b) => b.url !== a.url) : [a, ...p[k]] });
+  const others = related(a, feed).sort(newest);
+  const tracked = p.stories.find((s) => s.items.some((b) => b.url === a.url));
+  const timeline = tracked
+    ? tracked.items.filter((b) => b.url !== a.url && visible(b, p, now))
+    : others;
+  const sample = new URL(a.url).hostname.endsWith(".invalid");
+  const link = (b: Article) =>
+    new URL(b.url).hostname.endsWith(".invalid") ? (
+      <button className="text" onClick={() => read(b)}>
+        {b.title}
+      </button>
+    ) : (
+      <a
+        href={canonicalUrl(b.url) ?? undefined}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => read(b)}
+      >
+        {b.title}
+      </a>
+    );
+  return (
+    <article className={seen ? "seen" : ""}>
+      <div className="meta">
+        <strong>{a.source}</strong> · {date(a)} {a.region && " · " + a.region}{" "}
+        {seen && " · Read"} {p.pins.includes(a.source) && " · Pinned"}
+      </div>
+      <h2>{link(a)}</h2>
+      <div className="tags">
+        {a.topics.slice(0, 2).map((t) => (
+          <span key={t}>{label(t)}</span>
+        ))}
+        {a.kind !== "Unknown" && <span>{a.kind}</span>}
+        {isLikelyPaywalled(a.url) && <span>May require subscription</span>}
+        {happy(a, p) && <span>Happy pick</span>}
+      </div>
+      <div className="row">
+        <button aria-pressed={saved} onClick={() => star("saved", saved)}>
+          {saved ? "Bookmarked" : "Bookmark"}
+        </button>
+        <button aria-pressed={later} onClick={() => star("later", later)}>
+          Read later
+        </button>
+        <button
+          onClick={() =>
+            seen
+              ? update({
+                  history: p.history.filter((h) => h.article.url !== a.url),
+                })
+              : read(a)
+          }
+        >
+          {seen ? "Mark unread" : "Mark read"}
+        </button>
+        <button
+          aria-pressed={!!tracked}
+          onClick={() =>
+            update({
+              stories: tracked
+                ? p.stories.filter((s) => s !== tracked)
+                : [
+                    {
+                      seed: a,
+                      items: [a, ...others].sort(newest),
+                      seen: [a, ...others].map((b) => b.url),
+                    },
+                    ...p.stories,
+                  ],
+            })
+          }
+        >
+          {tracked ? "Unfollow story" : "Follow story"}
+        </button>
+      </div>
+      {timeline.length > 0 && (
+        <details>
+          <summary>
+            Related coverage ·{" "}
+            {new Set([a, ...timeline].map((b) => b.source)).size} publishers ·{" "}
+            {
+              new Set([a, ...timeline].map((b) => b.region).filter(Boolean))
+                .size
+            }{" "}
+            source regions
+          </summary>
+          <p>
+            Similar headlines may describe different events or repeat one
+            report. They do not confirm each other.
+          </p>
+          {timeline.map((b) => (
+            <p key={b.url}>
+              {date(b)} · {b.source}{" "}
+              {tracked && !tracked.seen.includes(b.url) && <b>New</b>}
+              <br />
+              {link(b)}
+            </p>
+          ))}
+        </details>
+      )}
+      <details>
+        <summary>Source &amp; reading options</summary>
+        <p>
+          {a.source} · {a.kind} · {a.region || "Region unknown"} · {a.language}{" "}
+          · {date(a)}
+        </p>
+        <p>
+          {sample ? "Sample address" : "Original URL"} · {a.url}
+        </p>
+        <p>
+          Provider · {a.providers.join(", ")}{" "}
+          {a.syndicatedBy && " · Feed credits " + a.syndicatedBy}. Access terms
+          unknown unless confirmed by the publisher.
+        </p>
+        {a.also?.map((url) => (
+          <p key={url}>Possible duplicate · {url}</p>
+        ))}
+        <div className="row">
+          {(["publishers", "pins", "blocked"] as const).map((key, i) => (
+            <button
+              key={key}
+              aria-pressed={p[key].includes(a.source)}
+              onClick={() => update({ [key]: toggle(p[key], a.source) })}
+            >
+              {["Follow publisher", "Pin publisher", "Mute publisher"][i]}
+            </button>
+          ))}
+          <button
+            onClick={() =>
+              update({
+                snooze: { ...p.snooze, [a.source]: Date.now() + 86400000 },
+              })
+            }
+          >
+            Snooze 24h
+          </button>
+          <button
+            onClick={() =>
+              update({ ratings: { ...p.ratings, [a.url]: !happy(a, p) } })
+            }
+          >
+            {happy(a, p) ? "Not Happy News" : "Mark as Happy News"}
+          </button>
+          {sample &&
+            window.speechSynthesis?.getVoices().some((v) => v.localService) && (
+              <button
+                onClick={() => {
+                  const voice = speechSynthesis
+                    .getVoices()
+                    .find((v) => v.localService);
+                  if (voice) {
+                    const u = new SpeechSynthesisUtterance(a.title);
+                    u.voice = voice;
+                    speechSynthesis.cancel();
+                    speechSynthesis.speak(u);
+                  }
+                }}
+              >
+                Listen locally
+              </button>
+            )}
+        </div>
+        {saved && (
+          <label>
+            Private note
+            <textarea
+              aria-label="Private note"
+              maxLength={500}
+              value={p.notes[a.url] || ""}
+              onChange={(e) =>
+                update({ notes: { ...p.notes, [a.url]: e.target.value } })
+              }
+            />
+          </label>
+        )}
+      </details>
+    </article>
+  );
+}

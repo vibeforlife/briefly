@@ -35,7 +35,7 @@ export function canonicalUrl(value: unknown) {
   if (
     typeof value !== "string" ||
     value.length > 2048 ||
-    /[\x00-\x1f\\]/.test(value)
+    [...value].some((c) => c.charCodeAt(0) < 32 || c === "\\")
   )
     return null;
   try {

@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
-    "check": "tsc -p worker && npm run build && npm run lint && npm test && npm run build --prefix worker"
+    "check": "tsc -p worker && npm run build && npm run lint && npm test && npm run build --prefix worker",
+    "test:rules": "node tests/emulators.mjs"
   },
   "dependencies": {
     "@firebase/app": "^0.16.8",
