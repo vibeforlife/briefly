@@ -58,6 +58,9 @@ function ArticleCard({
           <img
             src={article.imageUrl}
             alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={e => { e.currentTarget.style.display = "none"; }}
             className={styles.image}
             onClick={(e) => e.stopPropagation()}
           />
@@ -82,10 +85,11 @@ function ArticleCard({
         >
           {article.title}
         </div>
+        {!compact && article.description && <p style={{fontSize:14,lineHeight:1.5,color:theme.textSub,margin:"8px 0"}}>{article.description}</p>}
         <div className={styles.metaRow} style={{ color: theme.textSub }}>
           <span>
             {article.source} •{" "}
-            {new Date(article.publishedAt).toLocaleString()}
+            {article.publishedAt ? new Date(article.publishedAt).toLocaleString() : "Date unavailable"}
           </span>
           <span
             className={styles.paywallChip}
@@ -99,7 +103,7 @@ function ArticleCard({
                 : "rgba(22,101,52,0.4)",
             }}
           >
-            {article.isPaywalled ? "May be paywalled" : "Likely free"}
+            {article.isPaywalled ? "May be paywalled" : "Access unverified"}
           </span>
         </div>
       </div>
@@ -129,6 +133,8 @@ function ArticleCard({
           Open
         </a>
         <button
+          aria-label={bookmarked ? "Remove bookmark" : "Save bookmark"}
+          aria-pressed={bookmarked}
           onClick={(e) => {
             e.stopPropagation();
             onToggleBookmark();
