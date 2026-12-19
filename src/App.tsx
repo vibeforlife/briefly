@@ -1,4 +1,5 @@
 // src/App.tsx
+import { isHappyNews } from "./services/happyNews";
 import { FamilyList } from "./components/FamilyList";
 import { AuthGate } from "./components/AuthGate";
 import { useEffect, useRef, useState } from "react";
@@ -57,7 +58,10 @@ const topics: { id: Topic; label: string }[] = [
 
 type ViewMode = "comfy" | "compact";
 
-function NewsApp() {
+function NewsApp({uid}: {uid: string}) {
+  const preferenceKey = `briefly:happy:${uid}`;
+  const [happy, setHappy] = useState(() => localStorage.getItem(preferenceKey) === "true");
+  const [muted, setMuted] = useState(() => localStorage.getItem(`briefly:mute:${uid}`) || "");
   const [selectedTopic, setSelectedTopic] = useState<Topic>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [articles, setArticles] = useState<NewsArticle[]>([]);
@@ -90,6 +94,9 @@ function NewsApp() {
 
   const applyFilters = (raw: NewsArticle[]): NewsArticle[] => {
     let filtered = [...raw];
+    if (happy) filtered = filtered.filter(isHappyNews);
+    const terms = muted.toLowerCase().split(",").map(t => t.trim()).filter(Boolean);
+    filtered = filtered.filter(a => !terms.some(t => `${a.title} ${a.description || ""} ${a.source}`.toLowerCase().includes(t)));
 
     if (sourceGroup === "big") {
       filtered = filtered.filter((a) =>
@@ -331,6 +338,11 @@ function NewsApp() {
             btn={btn}
           />
 
+          <div style={{display:"flex", flexWrap:"wrap", gap:8, margin:"12px 0", alignItems:"center"}}>
+            <button style={btn(happy)} aria-pressed={happy} onClick={() => {localStorage.setItem(preferenceKey, String(!happy)); setHappy(!happy);}}>☀ Happy News</button>
+            <label>Mute keywords <input value={muted} placeholder="Comma-separated" onChange={e => {setMuted(e.target.value); localStorage.setItem(`briefly:mute:${uid}`, e.target.value);}} /></label>
+            {happy && <small>Rule-based positive news filter; may miss stories.</small>}
+          </div>
           <ArticleList
             articles={displayedArticles}
             loading={loading}
@@ -539,4 +551,4 @@ function NewsApp() {
   );
 }
 
-export default function App() { return <AuthGate>{uid => <NewsApp key={uid} />}</AuthGate>; }
+export default function App() { return <AuthGate>{uid => <NewsApp key={uid} uid={uid} />}</AuthGate>; }
