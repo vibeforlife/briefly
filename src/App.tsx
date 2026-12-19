@@ -3,6 +3,7 @@ import { FamilyList } from "./components/FamilyList";
 import { AuthGate } from "./components/AuthGate";
 import { useEffect, useRef, useState } from "react";
 import type { NewsArticle } from "./services/newsApiService";
+import { fetchRss } from "./services/rssService";
 import { fetchNews } from "./services/newsApiService";
 import { loadBookmarks, saveBookmarks } from "./services/bookmarkService";
 import { loadPresets, savePresets } from "./services/presetService";
@@ -130,6 +131,7 @@ function NewsApp() {
   };
 
   const togglePin = async (url: string) => {
+    if (!bookmarksLoaded) return;
     const domain = getDomainFromUrl(url);
     if (!domain) return;
     const next = pinnedSources.includes(domain)
@@ -159,7 +161,15 @@ function NewsApp() {
     try {
       setLoading(true);
       setError(null);
-      const result = await fetchNews({ topic, searchTerm: term, signal: controller.signal });
+      const feeds = await Promise.allSettled([
+        fetchNews({topic, searchTerm: term, signal: controller.signal}),
+        fetchRss(topic, term, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      if (feeds[0].status === "rejected" && (feeds[1].status === "rejected" || !feeds[1].value.length)) throw feeds[0].reason;
+      const merged = new Map<string, NewsArticle>();
+      for (const feed of feeds) if (feed.status === "fulfilled") for (const article of feed.value) if (!merged.has(article.url)) merged.set(article.url, article);
+      const result = [...merged.values()].sort((a,b) => (Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
       if (controller.signal.aborted) return;
       cache.current[cacheKey] = {articles: result, time: Date.now()};
       setArticles(result);
@@ -179,7 +189,7 @@ function NewsApp() {
   };
 
   const saveCurrentAsPreset = async () => {
-    if (!newPresetName.trim()) return;
+    if (!bookmarksLoaded || !newPresetName.trim()) return;
     const preset: Preset = {
       id: `${Date.now()}`,
       name: newPresetName.trim(),
@@ -198,6 +208,7 @@ function NewsApp() {
   };
 
   const deletePreset = async (id: string) => {
+    if (!bookmarksLoaded) return;
     const next = presets.filter((p) => p.id !== id);
     setPresets(next);
     try {
@@ -393,6 +404,7 @@ function NewsApp() {
                     <span>{domain}</span>
                     <button
                       onClick={async () => {
+                        if (!bookmarksLoaded) return;
                         const next = pinnedSources.filter(
                           (d) => d !== domain
                         );
