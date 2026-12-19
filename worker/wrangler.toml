@@ -1,0 +1,5 @@
+name = "briefly-v2-rss"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+[vars]
+APPROVED_FEEDS = "[]"
