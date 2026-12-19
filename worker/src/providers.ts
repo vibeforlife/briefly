@@ -1,3 +1,4 @@
+import { photo } from "./photos";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { canonicalUrl, classify, type Article } from "../../shared/news";
 export const endpoints = {
@@ -144,7 +145,9 @@ export function parse(s: Source, body: string): Article[] {
         ? s.name
         : attribution || new URL(url).hostname;
     const language = clean(a.language || s.language).toLowerCase();
+    const image = photo(source, a.encoded);
     result.push({
+      ...(image ? { image } : {}),
       url,
       title,
       source,
@@ -183,5 +186,57 @@ export async function readLimited(response: Response) {
     return text + decoder.decode();
   } finally {
     await reader.cancel().catch(() => {});
+  }
+}
+
+// Only accept an explicit channel-level open license from a matching feed.
+// Mixed rights, per-story overrides and generic website footers need review.
+export function openLicense(body: string, publisher: string) {
+  if (
+    /<!\s*(?:DOCTYPE|ENTITY)/i.test(body) ||
+    body.length > 750000 ||
+    XMLValidator.validate(body) !== true
+  )
+    return;
+  const root = obj(
+    new XMLParser({
+      ignoreAttributes: false,
+      processEntities: false,
+      parseTagValue: false,
+      maxNestedTags: 40,
+    }).parse(body),
+  );
+  const rss = obj(root.rss);
+  const channel = obj(rss.channel);
+  const normalize = (v: string) =>
+    v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  if (
+    normalize(clean(channel.title)) !== normalize(publisher) ||
+    channel.copyright ||
+    channel["dc:rights"]
+  )
+    return;
+  if (
+    list(channel.item).some((row) =>
+      Object.keys(obj(row)).some((k) => /license|rights|copyright/i.test(k)),
+    )
+  )
+    return;
+  for (const prefix of ["cc", "creativeCommons"]) {
+    const ns = rss["@_xmlns:" + prefix] ?? channel["@_xmlns:" + prefix];
+    if (
+      !/^https?:\/\/((backend\.userland\.com\/creativeCommonsRssModule)|(creativecommons\.org\/ns#))$/.test(
+        String(ns),
+      )
+    )
+      continue;
+    const value = channel[prefix + ":license"];
+    if (
+      typeof value === "string" &&
+      /^https?:\/\/creativecommons\.org\/(licenses\/by\/(3|4)\.0|publicdomain\/zero\/1\.0)\/?$/.test(
+        value,
+      )
+    )
+      return value.replace("http:", "https:");
   }
 }

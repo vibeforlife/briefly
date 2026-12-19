@@ -18,6 +18,10 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+    outputs:
+      stats: ${{ steps.stats.outputs.stats }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -36,8 +40,41 @@ jobs:
           npm ci --prefix worker --omit=dev
           npm test
 
+      - name: Directory check date
+        id: day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Reuse today's publisher checks
+        uses: actions/cache@v4
+        id: directory
+        with:
+          path: directory.local
+          key: directory-v1-${{ steps.day.outputs.date }}-${{ hashFiles('shared/registry.ts', 'dev/discovery.ts', 'worker/src/providers.ts') }}
+
+      - name: Check advertised publisher feeds and licenses
+        if: steps.directory.outputs.cache-hit != 'true'
+        run: node_modules/.bin/tsx dev/audit.ts
+
       - name: Build
         run: npm run build:pages
+
+      - name: Report source coverage
+        id: stats
+        run: |
+          node <<'JS'
+          const { articles, directory } = require('./dist/feed.json')
+          const { appendFileSync } = require('node:fs')
+          const sources = new Set(articles.map(a => a.source))
+          const summary = [
+            sources.size + ' publishers',
+            articles.length + ' stories',
+            articles.filter(a => a.image).length + ' photos',
+            directory.filter(d => d.endpoint).length + ' additional feeds found',
+            directory.filter(d => d.state === 'Website unavailable').length + ' sites unavailable'
+          ].join(', ')
+          appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n' + directory.map(d => '- ' + d.name + ' — ' + d.state).join('\n'))
+          JS
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -45,6 +82,7 @@ jobs:
           path: ./dist
 
   deploy:
+    name: Publish · ${{ needs.build.outputs.stats }}
     needs: build
     runs-on: ubuntu-latest
     environment:

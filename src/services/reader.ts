@@ -233,6 +233,19 @@ export function modeItems(items: Article[], mode: string, p: Profile) {
   return [...unique.values()].sort(newest);
 }
 
+// Interleave publishers within each day so old archive entries cannot jump weeks.
+export function balanced(items: Article[]) {
+  const days = new Map<string, Article[]>();
+  for (const a of items) {
+    const day = a.publishedAt.slice(0, 10);
+    if (!days.has(day)) days.set(day, []);
+    days.get(day)!.push(a);
+  }
+  return [...days.values()].flatMap((group) =>
+    diverseBriefing(group, group.length),
+  );
+}
+
 export function rank(
   items: Article[],
   mode: string,
@@ -246,7 +259,7 @@ export function rank(
   );
   switch (mode) {
     case "Latest":
-      return feed;
+      return balanced(feed);
     case "Daily briefing":
       return briefing(feed, p);
     case "Quick catch-up":
@@ -326,7 +339,7 @@ export function rank(
       const saved = new Set(p.saved.map((a) => a.url));
       const priority = (a: Article) =>
         saved.has(a.url) ? 2 : p.pins.includes(a.source) ? 1 : 0;
-      return feed.sort((a, b) => priority(b) - priority(a));
+      return balanced(feed).sort((a, b) => priority(b) - priority(a));
     }
     default:
       return feed;

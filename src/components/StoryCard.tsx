@@ -6,7 +6,7 @@ import {
   ArrowUpRight,
   MoreHorizontal,
 } from "lucide-react";
-import { Cover } from "./Cover";
+import { useState } from "react";
 import { related } from "../services/coverage";
 import { type Article, canonicalUrl, label, newest } from "../../shared/news";
 import { type Profile, toggle, happy, visible } from "../services/reader";
@@ -50,6 +50,16 @@ export function StoryCard({
   const timeline = tracked
     ? tracked.items.filter((b) => b.url !== a.url && visible(b, p, now))
     : others;
+  const [failed, setFailed] = useState("");
+  const image =
+    !p.compact &&
+    a.image &&
+    a.image.url !== failed &&
+    /^https:\/\/(www\.nasa\.gov|globalvoices\.org)\/wp-content\/uploads\//.test(
+      a.image.url,
+    )
+      ? a.image
+      : undefined;
   const sample = new URL(a.url).hostname.endsWith(".invalid");
   const link = (b: Article) =>
     new URL(b.url).hostname.endsWith(".invalid") ? (
@@ -70,23 +80,25 @@ export function StoryCard({
       className={"story" + (seen ? " seen" : "") + (lead ? " lead" : "")}
     >
       <div className="story-top">
-        {!p.compact &&
-          (sample ? (
-            <div className="art">
-              <Cover article={a} />
-            </div>
-          ) : (
-            <a
-              className="art"
-              tabIndex={-1}
-              aria-hidden="true"
-              href={a.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Cover article={a} />
-            </a>
-          ))}
+        {image && !sample && (
+          <a
+            className="art"
+            tabIndex={-1}
+            aria-hidden="true"
+            href={a.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img
+              className="cover"
+              src={image.url}
+              alt=""
+              referrerPolicy="no-referrer"
+              loading={lead ? "eager" : "lazy"}
+              onError={() => setFailed(image.url)}
+            />
+          </a>
+        )}
         <div className="copy">
           <div className="meta">
             <strong>{a.source}</strong> · {date(a)}{" "}
@@ -95,6 +107,22 @@ export function StoryCard({
           </div>
           <h2>{link(a)}</h2>
           {a.byline && <p className="byline">By {a.byline}</p>}
+          {a.license?.startsWith("https://creativecommons.org/") && (
+            <a href={a.license} target="_blank" rel="noreferrer">
+              Headline license
+            </a>
+          )}
+          {image && (
+            <details className="credit">
+              <summary>Image credit</summary>
+              {image.credit}{" "}
+              {image.license?.startsWith("https://creativecommons.org/") && (
+                <a href={image.license} rel="noreferrer" target="_blank">
+                  License
+                </a>
+              )}
+            </details>
+          )}
           <div className="tags">
             {a.topics.slice(0, 2).map((t) => (
               <span key={t}>{label(t)}</span>

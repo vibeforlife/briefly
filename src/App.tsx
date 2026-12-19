@@ -125,6 +125,12 @@ function Reader({
     return () => abort.abort();
   }, [version]);
   const items = feed?.articles || [];
+  const countsBySource = new Map<string, number>();
+  for (const story of items)
+    countsBySource.set(
+      story.source,
+      (countsBySource.get(story.source) || 0) + 1,
+    );
   const previous = store.profile.lastVisit;
   const allowed = items.filter((a) => visible(a, p, now));
   const library = page === "Library";
@@ -309,47 +315,93 @@ function Reader({
           {page === "Sources" && (
             <section>
               <h1>Source directory</h1>
-              <h2>Gateway health</h2>
-              {feed?.health.map((h) => (
-                <p key={h.id}>
-                  {h.id} · {h.state} ·{" "}
-                  {h.lastSuccess
-                    ? new Date(h.lastSuccess).toLocaleString()
-                    : "No successful retrieval"}
-                </p>
-              ))}
-              <h2>Research list · {registry.length}</h2>
+              <h2>{countsBySource.size} publishers in this edition</h2>
               <p>
-                Directory entries are research leads. Active feeds
-                are listed above.
+                {registry.length} directory entries · NASA is an additional
+                source. Select a publisher for details.
               </p>
+              <details>
+                <summary>Feed updates</summary>
+                {feed?.health.map((h) => (
+                  <p key={h.id}>
+                    {h.id} · {h.state} ·{" "}
+                    {h.lastSuccess
+                      ? new Date(h.lastSuccess).toLocaleString()
+                      : "No successful retrieval"}
+                  </p>
+                ))}
+              </details>
               <input
                 aria-label="Find publisher"
                 placeholder="Publisher or region"
                 value={directory}
                 onChange={(e) => find(e.target.value)}
               />
-              {registry
+              {[
+                ...registry,
+                {
+                  name: "NASA",
+                  website: "https://www.nasa.gov",
+                  country: "US",
+                  region: "United States",
+                  kind: "Government agency",
+                },
+              ]
                 .filter((r) =>
                   [r.name, r.region, r.country, r.kind]
                     .join(" ")
                     .toLowerCase()
                     .includes(directory.trim().toLowerCase()),
                 )
-                .map((r) => (
-                  <details key={r.website}>
-                    <summary>
-                      {r.name} · {r.kind}
-                    </summary>
-                    <p>
-                      {r.website} · {r.region} {r.country} ·{" "}
-                      {["Global Voices", "The Conversation"].includes(r.name) &&
-                      !fixtures
-                        ? "Headline links only"
-                        : "Permission unknown · Disabled"}
-                    </p>
-                  </details>
-                ))}
+                .sort(
+                  (a, b) =>
+                    (countsBySource.get(b.name) || 0) -
+                      (countsBySource.get(a.name) || 0) ||
+                    a.name.localeCompare(b.name),
+                )
+                .map((r) => {
+                  const count = countsBySource.get(r.name);
+                  const report = feed?.directory?.find(
+                    (d) => d.name === r.name,
+                  );
+                  const status = count
+                    ? "Connected · " + count + " stories"
+                    : (report?.state ??
+                      (r.name === "The Conversation"
+                        ? "Preview only · republication restricted"
+                        : ["NASA", "Global Voices"].includes(r.name) &&
+                            feed &&
+                            !fixtures
+                          ? "No stories available"
+                          : "Awaiting feed and rights check"));
+                  return (
+                    <details key={r.website}>
+                      <summary>
+                        {r.name} · {status}
+                      </summary>
+                      <p>
+                        <a href={r.website} target="_blank" rel="noreferrer">
+                          {r.name}
+                        </a>{" "}
+                        · {r.kind} · {r.region} {r.country}
+                      </p>
+                      {report && (
+                        <p>
+                          Checked {new Date(report.checked).toLocaleString()}{" "}
+                          {report.endpoint && (
+                            <a
+                              href={report.endpoint}
+                              rel="noreferrer"
+                              target="_blank"
+                            >
+                              Publisher feed
+                            </a>
+                          )}
+                        </p>
+                      )}
+                    </details>
+                  );
+                })}
             </section>
           )}
           {page === "Stories" && (

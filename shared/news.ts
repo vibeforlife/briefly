@@ -22,6 +22,8 @@ export type Article = {
   url: string;
   title: string;
   byline?: string;
+  license?: string;
+  image?: { url: string; credit: string; license?: string };
   source: string;
   publishedAt: string;
   providers: string[];
@@ -62,13 +64,19 @@ export function canonicalUrl(value: unknown) {
 export function classify(title: string) {
   const patterns: Record<string, RegExp> = {
     palestine: /\b(palestin\w*|gaza|israel\w*|west bank|jerusalem)\b/i,
-    canada: /\b(canada|canadian|toronto|ottawa)\b/i,
-    environment: /climate|conservation|forest|pollution/i,
-    technology: /software|computer|robot|technology/i,
-    business: /market|economy|business|trade/i,
-    health: /vaccine|hospital|health|treatment/i,
-    science: /research|science|space|discovery/i,
-    politics: /election|parliament|government/i,
+    canada:
+      /\b(canada|canadian|toronto|ottawa|qu[eé]bec|ontario|alberta|vancouver|montreal|british columbia)\b/i,
+    environment:
+      /climate|conservation|forest|pollution|biodiversity|wildfire|drought|renewable energy/i,
+    technology:
+      /software|computer|robot|technolog|cybersecurity|artificial intelligence|internet|data cent(?:er|re)|digital rights|\bAI\b/i,
+    business:
+      /\b(?:markets?|econom\w+|business|trade|inflation|tariffs?|banking|finance)\b/i,
+    health:
+      /vaccine|hospital|health|treatment|disease|medical|malaria|pandemic/i,
+    science: /research|science|\bspace\w*|discovery|astronom|nasa|telescope/i,
+    politics:
+      /election|parliament|government|presiden|minister|ballot|democra/i,
     world: /international|diplomacy|united nations/i,
     sports: /football|cricket|sport/i,
     entertainment: /film|music|cinema/i,
@@ -113,6 +121,19 @@ export function similar(a: Article, b: Article, strict = false) {
       b.title.match(/\d+|\b(?:no|not|never)\b/gi)?.join()
   )
     return false;
+  if (
+    strict &&
+    x.size >= 4 &&
+    a.title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() ===
+      b.title
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()
+  )
+    return true;
   return (
     overlap >= (strict ? 7 : 4) &&
     overlap / Math.max(x.size, y.size) >= (strict ? 0.92 : 0.6)
@@ -127,6 +148,8 @@ export function merge(input: Article[]) {
     const group = bySource.get(a.source) || [];
     const existing = byUrl.get(url) || group.find((b) => similar(a, b, true));
     if (existing) {
+      if (existing.url === url && !existing.image && a.image)
+        existing.image = a.image;
       existing.providers = [
         ...new Set([...existing.providers, ...a.providers]),
       ];
