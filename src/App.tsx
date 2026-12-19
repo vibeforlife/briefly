@@ -1,4 +1,5 @@
 // src/App.tsx
+import { groupStories } from "./services/storyGroups";
 import { isHappyNews } from "./services/happyNews";
 import { FamilyList } from "./components/FamilyList";
 import { AuthGate } from "./components/AuthGate";
@@ -60,6 +61,9 @@ type ViewMode = "comfy" | "compact";
 
 function NewsApp({uid}: {uid: string}) {
   const preferenceKey = `briefly:happy:${uid}`;
+  const [perspectives, setPerspectives] = useState(false);
+  const [followed, setFollowed] = useState(() => localStorage.getItem(`briefly:follow:${uid}`) || "");
+  const [followingOnly, setFollowingOnly] = useState(false);
   const [briefing, setBriefing] = useState(false);
   const [newOnly, setNewOnly] = useState(false);
   const [previousVisit] = useState(() => Number(localStorage.getItem(`briefly:visit:${uid}`) || 0));
@@ -122,7 +126,10 @@ function NewsApp({uid}: {uid: string}) {
   };
 
   const filteredArticles = applyFilters(articles).filter(a => !newOnly || Date.parse(a.publishedAt) > previousVisit);
-  const displayedArticles = briefing ? filteredArticles.slice(0, 15) : filteredArticles;
+  const followedTerms = followed.toLowerCase().split(",").map(t=>t.trim()).filter(Boolean);
+  const matching = followingOnly ? filteredArticles.filter(a=>followedTerms.some(t=> (a.title+" "+(a.description||"")).toLowerCase().includes(t))) : filteredArticles;
+  const displayedArticles = briefing ? matching.slice(0, 15) : matching;
+  const storyGroups = perspectives ? groupStories(displayedArticles).filter(g=>g.length>1) : [];
 
   const toggleBookmark = async (article: NewsArticle) => {
     if (!bookmarksLoaded || savingBookmarks) return;
@@ -348,9 +355,13 @@ function NewsApp({uid}: {uid: string}) {
             <button style={btn(briefing)} aria-pressed={briefing} onClick={() => setBriefing(!briefing)}>Quick catch-up</button>
             <button style={btn(newOnly)} aria-pressed={newOnly} onClick={() => setNewOnly(!newOnly)}>What’s New</button>
             {briefing && <small>Up to 15 headlines from your current filters.</small>}
+            <button style={btn(perspectives)} aria-pressed={perspectives} onClick={()=>setPerspectives(!perspectives)}>Related coverage</button>
+            <button style={btn(followingOnly)} aria-pressed={followingOnly} onClick={()=>setFollowingOnly(!followingOnly)}>Following</button>
+            <label>Follow keywords <input value={followed} onChange={e=>{setFollowed(e.target.value);localStorage.setItem(`briefly:follow:${uid}`,e.target.value);}} placeholder="Comma-separated" /></label>
             <label>Mute keywords <input value={muted} placeholder="Comma-separated" onChange={e => {setMuted(e.target.value); localStorage.setItem(`briefly:mute:${uid}`, e.target.value);}} /></label>
             {happy && <small>Rule-based positive news filter; may miss stories.</small>}
           </div>
+          {perspectives && <section aria-label="Related coverage"><h2>Potentially related stories</h2><p>Headline similarity only; not independent corroboration.</p>{storyGroups.length===0 && <p>No matching groups in this feed.</p>}{storyGroups.map(g=><details key={g[0].url}><summary>{g[0].title} ({g.length} articles)</summary>{g.map(a=><p key={a.url}><a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> — {a.source}</p>)}</details>)}</section>}
           <ArticleList
             articles={displayedArticles}
             loading={loading}
