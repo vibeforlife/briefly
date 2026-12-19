@@ -22,6 +22,7 @@ jobs:
       contents: read
     outputs:
       stats: ${{ steps.stats.outputs.stats }}
+      happy: ${{ steps.photos.outputs.happy }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +47,11 @@ jobs:
       - name: Build
         run: npm run build:pages
 
+      - name: Verify Happy News images in Chrome
+        id: photos
+        run: node tests/images.mjs
+        timeout-minutes: 2
+
       - name: Report source coverage
         id: stats
         run: |
@@ -57,7 +63,7 @@ jobs:
             directory.filter(d => d.endpoint).length + Number(sources.has('Global Voices')) + '/87 publishing' + (sources.has('NASA') ? ' plus NASA' : ''),
             articles.length + ' stories',
             articles.filter(a => a.image).length + ' photos',
-            directory.filter(d => d.state.endsWith('homepage')).length + ' via homepages',
+            articles.filter(a => a.kind === 'Constructive' && a.image).length + ' constructive photos',
             'missing IDs ' + directory.map((d,i) => d.endpoint ? '' : i).filter(i=>i!=='').join('.')
           ].join(', ')
           appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
@@ -70,7 +76,7 @@ jobs:
           path: ./dist
 
   deploy:
-    name: Publish · ${{ needs.build.outputs.stats }}
+    name: Publish · ${{ needs.build.outputs.happy }} · ${{ needs.build.outputs.stats }}
     needs: build
     runs-on: ubuntu-latest
     environment:

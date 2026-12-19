@@ -11,7 +11,7 @@ with sync_playwright() as playwright:
 
     def serve(route):
         url = route.request.url
-        if url.startswith(("https://www.nasa.gov/wp-content/uploads/", "https://globalvoices.org/wp-content/uploads/")):
+        if route.request.resource_type == "image" and not url.startswith(base):
             return route.abort()
         if not url.startswith(base):
             unexpected.append(url)

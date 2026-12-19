@@ -1,3 +1,4 @@
+import { imageUrl } from "../shared/images";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { canonicalUrl, classify, type Article } from "../shared/news";
 import type { registry } from "../shared/registry";
@@ -73,7 +74,7 @@ export function headlines(p: Publisher, base: string, html: string) {
     }
     anchor ??= [...descendants(node)].find((x) => x.nodeName === "a");
     const href = anchor && attr(anchor, "href");
-    if (!href || href.startsWith("#")) continue;
+    if (!anchor || !href || href.startsWith("#")) continue;
     let url;
     try {
       url = articleLink(p.website, new URL(href, base).href);
@@ -107,7 +108,22 @@ export function headlines(p: Publisher, base: string, html: string) {
       : [];
     const stamp =
       times.length === 1 ? Date.parse(attr(times[0], "datetime") || "") : NaN;
+    const picture =
+      [...descendants(anchor)].find((n) => n.nodeName === "img") ??
+      (article && [...descendants(article)].find((n) => n.nodeName === "img"));
+    let thumb;
+    if (picture) {
+      const path = attr(picture, "data-src") || attr(picture, "src");
+      if (path && !/logo|avatar|author/i.test(attr(picture, "class") || "")) {
+        try {
+          thumb = imageUrl(p.name, new URL(path, base).href);
+        } catch {
+          /* text-only */
+        }
+      }
+    }
     result.set(url, {
+      ...(thumb ? { image: { url: thumb, credit: p.name } } : {}),
       url,
       title,
       source: p.name,
@@ -124,4 +140,26 @@ export function headlines(p: Publisher, base: string, html: string) {
     if (result.size === 15) break;
   }
   return [...result.values()];
+}
+
+// Prefer the image explicitly associated with this story, never a site-wide banner.
+export function socialImage(source: string, base: string, html: string) {
+  for (const node of descendants(parse(html.split(/<\/head>/i)[0]))) {
+    if (
+      node.nodeName !== "meta" ||
+      !/^(og:image(:secure_url)?|twitter:image(:src)?)$/i.test(
+        attr(node, "property") || attr(node, "name") || "",
+      )
+    )
+      continue;
+    const src = attr(node, "content");
+    if (src) {
+      try {
+        const url = imageUrl(source, new URL(src, base).href);
+        if (url) return { url, credit: source };
+      } catch {
+        continue;
+      }
+    }
+  }
 }

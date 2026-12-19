@@ -1,3 +1,4 @@
+import { imageUrl } from "../../shared/images";
 import {
   Bookmark,
   Clock,
@@ -55,9 +56,7 @@ export function StoryCard({
     !p.compact &&
     a.image &&
     a.image.url !== failed &&
-    /^https:\/\/(www\.nasa\.gov|globalvoices\.org)\/wp-content\/uploads\//.test(
-      a.image.url,
-    )
+    imageUrl(a.source, a.image.url)
       ? a.image
       : undefined;
   const sample = new URL(a.url).hostname.endsWith(".invalid");

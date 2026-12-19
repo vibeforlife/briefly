@@ -2,7 +2,7 @@ import { registry } from "../shared/registry";
 import { canonicalUrl, type Article } from "../shared/news";
 import { parse, readLimited } from "../worker/src/providers";
 
-import { articleLink, headlines, topicsFor } from "./headlines";
+import { articleLink, headlines, topicsFor, socialImage } from "./headlines";
 type Publisher = (typeof registry)[number];
 export function owned(site: string, href: string) {
   const url = new URL(href, site);
@@ -220,8 +220,27 @@ export async function discover() {
   );
   const result: Awaited<ReturnType<typeof check>>[] = [];
   async function run() {
-    for (let p = pending.shift(); p; p = pending.shift())
-      result.push(await check(p));
+    for (let p = pending.shift(); p; p = pending.shift()) {
+      const report = await check(p);
+      // Cap per-publisher requests. Prefer feed images, then check the newest constructive stories.
+      if (p.kind === "Constructive") {
+        for (const a of report.articles
+          .filter((item) => !item.image)
+          .slice(0, 4)) {
+          try {
+            const page = await request(
+              p.website,
+              owned(p.website, a.url),
+              true,
+            );
+            a.image = socialImage(a.source, page.url, page.body);
+          } catch {
+            /* An unavailable preview never hides the story. */
+          }
+        }
+      }
+      result.push(report);
+    }
   }
   await Promise.all(Array.from({ length: 6 }, run));
   return result.sort((a, b) => a.name.localeCompare(b.name));

@@ -173,3 +173,41 @@ test("publisher news sitemaps require an actual headline", () => {
   );
   assert.equal(rows[0].publishedAt, "2025-01-12T00:00:00.000Z");
 });
+
+import { socialImage } from "../dev/headlines";
+test("Happy News uses publisher media, embedded thumbnails and story previews only on approved hosts", () => {
+  const name = "Good News Network";
+  const base = "https://www.goodnewsnetwork.org";
+  const src = base + "/images/rescue.jpg";
+  const media = (tag: string) =>
+    parseFeed(
+      { name, id: "gnn", provider: "rss", limit: 1, timeout: 500 },
+      '<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>Volunteer rescue</title><link>' +
+        base +
+        "/article</link>" +
+        tag +
+        "</item></channel></rss>",
+    )[0].image?.url;
+  assert.equal(media('<media:thumbnail url="' + src + '"/>'), src);
+  assert.equal(media('<enclosure type="image/jpeg" url="' + src + '"/>'), src);
+  assert.equal(
+    media('<description><![CDATA[<img src="' + src + '">]]></description>'),
+    src,
+  );
+  assert.equal(
+    media('<media:content url="https://bad.example/photo.jpg"/>'),
+    undefined,
+  );
+  assert.equal(
+    socialImage(
+      name,
+      base,
+      '<meta property="og:image" content="/images/rescue.jpg">',
+    )?.url,
+    src,
+  );
+  assert.equal(
+    socialImage(name, base, '<meta property="og:image" content="/logo.jpg">'),
+    undefined,
+  );
+});

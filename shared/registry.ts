@@ -125,7 +125,7 @@ export const registry = leads.flatMap(([kind, region, topic, row]) =>
       permission: "owner-confirmed headline links",
       enabled: true,
       lastSuccess: null,
-      restrictions: "Headlines and publisher links only. Separate image rights required.",
+      restrictions: "Headlines, links and publisher-supplied preview images. No full articles.",
     };
   }),
 );

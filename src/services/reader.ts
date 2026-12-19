@@ -241,9 +241,13 @@ export function balanced(items: Article[]) {
     if (!days.has(day)) days.set(day, []);
     days.get(day)!.push(a);
   }
-  return [...days.values()].flatMap((group) =>
-    diverseBriefing(group, group.length),
-  );
+  return [...days.values()].flatMap((group) => {
+    const ordered = diverseBriefing(group, group.length);
+    // Within the first rotation of each day, feature a recent illustrated headline.
+    const firstImage = ordered.slice(0, 6).findIndex((a) => a.image);
+    if (firstImage > 0) ordered.unshift(...ordered.splice(firstImage, 1));
+    return ordered;
+  });
 }
 
 export function rank(

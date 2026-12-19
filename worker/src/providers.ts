@@ -1,3 +1,4 @@
+import { imageUrl } from "../../shared/images";
 import { photo } from "./photos";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { canonicalUrl, classify, type Article } from "../../shared/news";
@@ -75,6 +76,45 @@ function clean(x: unknown) {
         .trim()
         .slice(0, 300)
     : "";
+}
+// Publisher-supplied story previews only. Never forward arbitrary feed HTML.
+function preview(source: string, a: Record<string, unknown>) {
+  if (source === "NASA" || source === "Global Voices" || a.restriction) return;
+  const candidates = [
+    ...list(a.content),
+    ...list(a.thumbnail),
+    ...list(a.enclosure),
+    ...list(obj(a.group).thumbnail),
+    ...list(obj(a.group).content),
+    ...list(a.link).filter((x) => obj(x)["@_rel"] === "enclosure"),
+  ];
+  for (const value of candidates) {
+    const item = obj(value);
+    const type = String(item["@_type"] || item["@_medium"] || "");
+    if (
+      (type && !/^image(?:\/|$)/i.test(type)) ||
+      Number(item["@_width"]) < 96 ||
+      Number(item["@_height"]) < 60 ||
+      item.restriction
+    )
+      continue;
+    const url = imageUrl(source, clean(item["@_url"] ?? item["@_href"]));
+    if (url)
+      return {
+        url,
+        credit: clean(item.credit ?? a.credit ?? item.copyright) || source,
+      };
+  }
+  for (const body of [a.description, a.encoded, a.content, a.summary]) {
+    if (typeof body !== "string") continue;
+    const tag = body.slice(0, 16000).match(/<img\s[^>]{1,4096}>/i)?.[0];
+    if (!tag || /\b(?:width|height)=["']?\d{1,2}["'\s>]/i.test(tag)) continue;
+    const url = imageUrl(
+      source,
+      clean(tag.match(/\ssrc=["']([^"']+)["']/i)?.[1]),
+    );
+    if (url) return { url, credit: clean(a.credit) || source };
+  }
 }
 function xmlRows(xml: string) {
   if (
@@ -157,7 +197,9 @@ export function parse(s: Source, body: string): Article[] {
         ? s.name
         : attribution || new URL(url).hostname;
     const language = clean(a.language || s.language).toLowerCase();
-    const image = photo(source, a.encoded);
+    const image =
+      photo(source, a.encoded) ??
+      (s.provider === "rss" ? preview(source, a) : undefined);
     result.push({
       ...(image ? { image } : {}),
       url,
