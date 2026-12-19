@@ -1,4 +1,5 @@
 // src/App.tsx
+import { FamilyList } from "./components/FamilyList";
 import { AuthGate } from "./components/AuthGate";
 import { useEffect, useRef, useState } from "react";
 import type { NewsArticle } from "./services/newsApiService";
@@ -142,8 +143,8 @@ function NewsApp() {
     }
   };
 
-  const loadNews = async (forceRefresh = false) => {
-    const cacheKey = `${selectedTopic}__${searchTerm}`;
+  const loadNews = async (forceRefresh = false, topic = selectedTopic, term = searchTerm) => {
+    const cacheKey = `${topic}__${term}`;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -158,7 +159,7 @@ function NewsApp() {
     try {
       setLoading(true);
       setError(null);
-      const result = await fetchNews({ topic: selectedTopic, searchTerm, signal: controller.signal });
+      const result = await fetchNews({ topic, searchTerm: term, signal: controller.signal });
       if (controller.signal.aborted) return;
       cache.current[cacheKey] = {articles: result, time: Date.now()};
       setArticles(result);
@@ -174,6 +175,7 @@ function NewsApp() {
   const applyPreset = (preset: Preset) => {
     setSelectedTopic(preset.topic as Topic);
     setSearchTerm(preset.searchTerm);
+    if (preset.topic === selectedTopic) void loadNews(true, preset.topic as Topic, preset.searchTerm);
   };
 
   const saveCurrentAsPreset = async () => {
@@ -514,6 +516,7 @@ function NewsApp() {
               ))}
             </div>
           </section>
+          <FamilyList bookmarks={bookmarks} />
         </aside>
       </div>
     </div>
