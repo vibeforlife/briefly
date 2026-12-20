@@ -1,3 +1,4 @@
+import { neutral, paperModes, paper } from "./paper";
 import { desks, type Filters } from "./desk";
 import { feedbackScore, groupStories, leading } from "./edition";
 import { related } from "./coverage";
@@ -15,6 +16,8 @@ import { isLikelyPaywalled } from "./paywallService";
 export type Story = { seed: Article; items: Article[]; seen: string[] };
 export type Visit = { article: Article; at: number };
 export type Profile = {
+  mix: number[];
+  watch: string[];
   view: "Magazine" | "Grid" | "Compact";
   font: number;
   dense: boolean;
@@ -63,6 +66,8 @@ export type Profile = {
 };
 export function empty(): Profile {
   return {
+    mix: [...neutral],
+    watch: [],
     view: "Magazine",
     font: 100,
     dense: false,
@@ -135,6 +140,9 @@ export function decode(raw: string) {
       throw Error("Invalid profile");
   }
   if (
+    !p.watch.every((x) => typeof x === "string") ||
+    p.mix.length !== 5 ||
+    !p.mix.every((x) => Number.isFinite(x) && x >= 0 && x <= 100) ||
     ![...p.desks, ...p.hidden].every((s) => desks.includes(s)) ||
     !Object.values(p.folders).every((s) => typeof s === "string") ||
     !Object.values(p.tags).every((s) => typeof s === "string") ||
@@ -232,6 +240,7 @@ export const modes = [
   "Discovery",
   "Trending",
   "Reading week",
+  ...paperModes,
 ];
 function briefing(feed: Article[], p: Profile, limit = 10) {
   const fav = feed.filter((a) => preferred(a, p));
@@ -302,17 +311,18 @@ export function rank(
   const feed = items.filter(
     (a) => visible(a, p, now) && (!p.hideRead || !read(a)),
   );
+  if (paperModes.includes(mode) || mode === "For you")
+    return paper(
+      feed,
+      mode,
+      p,
+      now,
+      (a) => preferred(a, p),
+      (a) => happy(a, p),
+    );
   switch (mode) {
     case "Latest":
       return balanced(feed);
-    case "For you":
-      return feed
-        .slice()
-        .sort(
-          (a, b) =>
-            Number(preferred(b, p)) - Number(preferred(a, p)) ||
-            feedbackScore(b, p) - feedbackScore(a, p),
-        );
     case "Daily briefing": {
       const groups = groupStories(feed);
       const pool = feed.filter((a) => groups.has(a.url));

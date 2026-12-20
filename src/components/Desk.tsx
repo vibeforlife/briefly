@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowDown,
-  Headphones,
   LayoutGrid,
   List,
   PanelsTopLeft,
-  Square,
 } from "lucide-react";
 import { type Article } from "../../shared/news";
 import { toggle, type Profile } from "../services/reader";
@@ -288,35 +286,6 @@ export function BriefTools({
   const count = items.filter((a) =>
     p.history.some((v) => v.article.url === a.url),
   ).length;
-  const [speaking, say] = useState(false);
-  const [status, setStatus] = useState("");
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
-  function listen() {
-    const synth = window.speechSynthesis;
-    if (speaking) {
-      synth.cancel();
-      say(false);
-      return;
-    }
-    const voice = synth
-      ?.getVoices()
-      .find((v) => v.localService && v.lang.startsWith("en"));
-    if (!voice) {
-      setStatus("No local English voice available on this device.");
-      return;
-    }
-    say(true);
-    setStatus("");
-    items.forEach((a, i) => {
-      const u = new SpeechSynthesisUtterance(a.source + ". " + a.title);
-      u.voice = voice;
-      u.onend = () => {
-        if (i === items.length - 1) say(false);
-      };
-      u.onerror = () => say(false);
-      synth.speak(u);
-    });
-  }
   return (
     <div className="row briefingbar">
       <select
@@ -336,11 +305,6 @@ export function BriefTools({
         max={items.length || 1}
       />
       {count} of {items.length} read
-      <button onClick={listen} disabled={!items.length}>
-        {speaking ? <Square size={16} /> : <Headphones size={16} />}
-        {speaking ? "Stop" : "Listen to headlines"}
-      </button>
-      {status}
     </div>
   );
 }

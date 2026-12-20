@@ -16,3 +16,4 @@ if (pagesBuild && "serviceWorker" in navigator) {
     .register(import.meta.env.BASE_URL + "sw.js")
     .catch(() => console.info("Offline shell unavailable"));
 }
+import "./v5.css";

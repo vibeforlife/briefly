@@ -1,3 +1,7 @@
+import { useRef } from "react";
+import { Mix, Dashboard, Player } from "./components/Paper";
+import { paperModes } from "./services/paper";
+const launch = new URLSearchParams(location.search).get("open");
 import {
   Views,
   Advanced,
@@ -108,10 +112,20 @@ function Reader({
   store: Store;
   logout?: () => void;
 }) {
-  const [p, set] = useState(store.profile),
+  const [p, set] = useState(() =>
+      launch === "happy"
+        ? { ...store.profile, happy: true }
+        : launch === "briefing"
+          ? { ...store.profile, happy: false }
+          : store.profile,
+    ),
     [problem, report] = useState(false);
-  const [page, go] = useState("Feed"),
-    [mode, choose] = useState(modes[0]),
+  const [page, go] = useState(
+      launch === "library" ? "Library" : launch === "radar" ? "Radar" : "Feed",
+    ),
+    [mode, choose] = useState(
+      launch === "briefing" ? "Daily briefing" : modes[0],
+    ),
     [query, search] = useState(""),
     [topic, pick] = useState("all"),
     [shelf, browse] = useState("Bookmarks");
@@ -122,6 +136,8 @@ function Reader({
     [now, clock] = useState(Date.now);
   const [advanced, refine] = useState(blank);
   const [folder, setFolder] = useState("");
+  const [slide, rotate] = useState(0);
+  const [focused, focusOn] = useState("");
   const [surprise, shuffle] = useState("");
   const [good, setGood] = useState("");
   const [publisher, filter] = useState(""),
@@ -158,7 +174,46 @@ function Reader({
       });
     return () => abort.abort();
   }, [version]);
+  const [dismissed, hide] = useState<string[]>([]);
+  const [notice, notify] = useState(false);
+  const [updatesOnly, only] = useState(false);
+  const pull = useRef<number | null>(null);
   const items = feed?.articles || [];
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      if (e.key === "/") {
+        e.preventDefault();
+        document
+          .querySelector<HTMLInputElement>('input[aria-label="Search"]')
+          ?.focus();
+      }
+      const cards = Array.from(
+        document.querySelectorAll<HTMLElement>("article[data-story]"),
+      ).filter((a) => a.offsetHeight);
+      const current = (
+        document.activeElement as HTMLElement
+      )?.closest<HTMLElement>("article[data-story]");
+      if (e.key === "b")
+        current?.querySelector<HTMLButtonElement>(".actions button")?.click();
+      if (e.key === "j" || e.key === "k") {
+        const index = current ? cards.indexOf(current) : -1;
+        const target = cards[Math.max(0, index + (e.key === "j" ? 1 : -1))];
+        target?.focus();
+        target?.scrollIntoView({ block: "center" });
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const countsBySource = new Map<string, number>();
   for (const story of items)
     countsBySource.set(
@@ -166,7 +221,9 @@ function Reader({
       (countsBySource.get(story.source) || 0) + 1,
     );
   const previous = store.profile.lastVisit;
-  const allowed = items.filter((a) => visible(a, p, now));
+  const allowed = items.filter(
+    (a) => !dismissed.includes(a.url) && visible(a, p, now),
+  );
   const library = page === "Library";
   const readUrls = new Set(p.history.map((v) => v.article.url));
   const entries =
@@ -182,6 +239,8 @@ function Reader({
               ? p.later
               : p.history.map((r) => r.article);
   const matching = (a: Article) =>
+    (library || mode !== "Focus" || !focused || focused === a.url) &&
+    (library || !dismissed.includes(a.url)) &&
     (!p.happy || library || !good || goodSection(a) === good) &&
     accepts(a, advanced, readUrls, now) &&
     (!library ||
@@ -312,9 +371,28 @@ function Reader({
     }));
   const card = (a: Article, index: number) => (
     <StoryCard
+      focus={
+        library
+          ? undefined
+          : () => {
+              clear();
+              choose("Focus");
+              focusOn(a.url);
+              window.scrollTo(0, 0);
+            }
+      }
+      dismiss={
+        library
+          ? undefined
+          : () => {
+              hide((old) => [...old, a.url]);
+              notify(true);
+            }
+      }
       key={a.url}
       lead={feature && a === results[0]}
       {...{ a, p, read, update, now }}
+      photo={!library && mode === "Photo essay"}
       group={groups.get(a.url)}
       reason={
         !library && mode === "Daily briefing"
@@ -353,6 +431,8 @@ function Reader({
     setGood("");
     refine(blank);
     setFolder("");
+    rotate(0);
+    focusOn("");
     shuffle("");
   };
   const navigate = (to: string) => {
@@ -372,6 +452,24 @@ function Reader({
     .sort((a, b) => b.count - a.count);
   return (
     <div
+      onTouchStart={(e) => {
+        pull.current =
+          page === "Feed" && window.scrollY === 0 && e.touches.length === 1
+            ? e.touches[0].clientY
+            : null;
+      }}
+      onTouchEnd={(e) => {
+        if (
+          pull.current !== null &&
+          !loading &&
+          window.scrollY === 0 &&
+          e.changedTouches[0].clientY - pull.current > 100
+        ) {
+          wait(true);
+          refresh((x) => x + 1);
+        }
+        pull.current = null;
+      }}
       style={{ "--size": p.font / 100 } as CSSProperties}
       className={
         "reader view-" +
@@ -382,6 +480,20 @@ function Reader({
         (p.happy ? " sunshine" : "")
       }
     >
+      {notice && (
+        <div className="toast" role="status">
+          Dismissed{" "}
+          <button
+            onClick={() => {
+              hide((old) => old.slice(0, -1));
+              notify(dismissed.length > 1);
+            }}
+          >
+            Undo
+          </button>
+          <button onClick={() => notify(false)}>Close</button>
+        </div>
+      )}
       <header>
         <div className="wrap row">
           <Brand />
@@ -445,6 +557,13 @@ function Reader({
           )}
           {page === "Radar" && (
             <Radar
+              p={p}
+              update={update}
+              find={(q) => {
+                navigate("Feed");
+                choose("Latest");
+                search(q);
+              }}
               articles={allowed}
               now={now}
               open={(t, c) => {
@@ -464,6 +583,21 @@ function Reader({
                 value={today}
               />
             </p>
+          )}
+          {page === "Settings" && (
+            <>
+              <Mix p={p} update={update} />
+              {dismissed.length > 0 && (
+                <button
+                  onClick={() => {
+                    hide([]);
+                    notify(false);
+                  }}
+                >
+                  Restore dismissed stories
+                </button>
+              )}
+            </>
           )}
           {page === "Settings" && <Customize p={p} update={update} />}
           {page === "Settings" && (
@@ -591,6 +725,12 @@ function Reader({
           {page === "Stories" && (
             <section>
               <h1>Followed stories</h1>
+              <button
+                aria-pressed={updatesOnly}
+                onClick={() => only(!updatesOnly)}
+              >
+                Only new developments · {unseen}
+              </button>
               <p>
                 Possible matches based on overlapping headline words within 48
                 hours. Coverage may repeat the same reporting.
@@ -598,63 +738,77 @@ function Reader({
               {!p.stories.length && (
                 <p>Use Follow story on a headline to start a timeline.</p>
               )}
-              {p.stories.map((s) => (
-                <article key={s.seed.url}>
-                  <h2>
-                    {new URL(s.seed.url).hostname.endsWith(".invalid") ? (
-                      s.seed.title
-                    ) : (
-                      <a href={s.seed.url} target="_blank" rel="noreferrer">
-                        {s.seed.title}
-                      </a>
-                    )}
-                  </h2>
-                  {s.items
-                    .filter((a) => visible(a, p, now))
-                    .map((a) => (
-                      <p key={a.url}>
-                        {!s.seen.includes(a.url) && <b>New · </b>}
-                        {a.source} ·{" "}
-                        {a.publishedAt
-                          ? new Date(a.publishedAt).toLocaleDateString()
-                          : "Undated"}
-                        <br />
-                        {new URL(a.url).hostname.endsWith(".invalid") ? (
-                          a.title
-                        ) : (
-                          <a
-                            href={a.url}
+              {p.stories
+                .filter(
+                  (s) =>
+                    !updatesOnly ||
+                    s.items.some(
+                      (a) => !s.seen.includes(a.url) && visible(a, p, now),
+                    ),
+                )
+                .map((s) => (
+                  <article key={s.seed.url}>
+                    <h2>
+                      {new URL(s.seed.url).hostname.endsWith(".invalid") ? (
+                        s.seed.title
+                      ) : (
+                        <a href={s.seed.url} target="_blank" rel="noreferrer">
+                          {s.seed.title}
+                        </a>
+                      )}
+                    </h2>
+                    {s.items
+                      .filter(
+                        (a) =>
+                          visible(a, p, now) &&
+                          (!updatesOnly || !s.seen.includes(a.url)),
+                      )
+                      .slice()
+                      .reverse()
+                      .map((a) => (
+                        <p key={a.url}>
+                          {!s.seen.includes(a.url) && <b>New · </b>}
+                          {a.source} ·{" "}
+                          {a.publishedAt
+                            ? new Date(a.publishedAt).toLocaleDateString()
+                            : "Undated"}
+                          <br />
+                          {new URL(a.url).hostname.endsWith(".invalid") ? (
+                            a.title
+                          ) : (
+                            <a
+                              href={a.url}
 
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {a.title}
-                          </a>
-                        )}
-                      </p>
-                    ))}
-                  <button
-                    onClick={() =>
-                      update({
-                        stories: p.stories.map((x) =>
-                          x === s
-                            ? { ...s, seen: s.items.map((a) => a.url) }
-                            : x,
-                        ),
-                      })
-                    }
-                  >
-                    Caught up
-                  </button>
-                  <button
-                    onClick={() =>
-                      update({ stories: p.stories.filter((x) => x !== s) })
-                    }
-                  >
-                    Unfollow story
-                  </button>
-                </article>
-              ))}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {a.title}
+                            </a>
+                          )}
+                        </p>
+                      ))}
+                    <button
+                      onClick={() =>
+                        update({
+                          stories: p.stories.map((x) =>
+                            x === s
+                              ? { ...s, seen: s.items.map((a) => a.url) }
+                              : x,
+                          ),
+                        })
+                      }
+                    >
+                      Caught up
+                    </button>
+                    <button
+                      onClick={() =>
+                        update({ stories: p.stories.filter((x) => x !== s) })
+                      }
+                    >
+                      Unfollow story
+                    </button>
+                  </article>
+                ))}
             </section>
           )}
           {(page === "Feed" || library) && (
@@ -662,6 +816,14 @@ function Reader({
               {library ? (
                 <>
                   <h1>Your library</h1>
+                  <Dashboard
+                    p={p}
+                    now={now}
+                    explore={() => {
+                      navigate("Feed");
+                      choose("Broaden my horizons");
+                    }}
+                  />
                   <p className="meta">
                     {p.saved.length} bookmarks · {p.later.length} queued ·{" "}
                     {readUrls.size} stories read across{" "}
@@ -757,7 +919,13 @@ function Reader({
                       {mode === "Latest"
                         ? p.happy
                           ? "Happy News"
-                          : "Today"
+                          : new Date(now).getDay() === 0
+                            ? "Sunday"
+                            : new Date(now).getHours() < 12
+                              ? "Good morning"
+                              : new Date(now).getHours() < 18
+                                ? "Good afternoon"
+                                : "Good evening"
                         : mode}
                     </h1>
                     {!fixtures && feed && (
@@ -783,12 +951,31 @@ function Reader({
                       <RefreshCw size={16} /> Refresh
                     </button>
                     <div className="quick">
+                      <select
+                        aria-label="Browse editions"
+                        className="editions"
+                        value=""
+                        onChange={(e) => {
+                          choose(e.target.value);
+                          clear();
+                        }}
+                      >
+                        <option value="" disabled>
+                          Editions
+                        </option>
+                        {modes.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
                       {[
                         "Latest",
                         "For you",
                         "Daily briefing",
                         "Following",
                         "Pinned first",
+                        ...paperModes,
                       ].map((m) => (
                         <button
                           key={m}
@@ -801,6 +988,23 @@ function Reader({
                           {m}
                         </button>
                       ))}
+                      {!p.happy && (
+                        <button
+                          disabled={!results.length}
+                          onClick={() => {
+                            const a =
+                              results[
+                                crypto.getRandomValues(new Uint32Array(1))[0] %
+                                  results.length
+                              ];
+                            clear();
+                            choose("Focus");
+                            focusOn(a.url);
+                          }}
+                        >
+                          Surprise me
+                        </button>
+                      )}
                     </div>
                   </div>
                   {mode === "Daily briefing" && (
@@ -829,6 +1033,65 @@ function Reader({
                       </small>
                     </div>
                   )}
+                  {[
+                    "Morning paper",
+                    "Daily briefing",
+                    "Calm edition",
+                    "World in 60 seconds",
+                  ].includes(mode) && <Player items={results} />}
+                  {mode === "Outside the headlines" && (
+                    <p>
+                      Single reports in the past seven days with no matching
+                      headline from another publisher in this selection.
+                      Coverage elsewhere may differ.
+                    </p>
+                  )}
+                  {mode === "What changed" && (
+                    <p>
+                      Recent reports matching earlier reads or new entries in
+                      followed stories. Similar headlines may cover different
+                      events.
+                    </p>
+                  )}
+                  {mode === "Calm edition" && (
+                    <p>
+                      A short selection with common distressing headline terms
+                      filtered out. Some difficult topics may remain.
+                    </p>
+                  )}
+                  {mode === "Focus" && (
+                    <div className="row">
+                      <label>
+                        Reading size
+                        <input
+                          type="range"
+                          min="85"
+                          max="140"
+                          step="5"
+                          value={p.font}
+                          onChange={(e) => update({ font: +e.target.value })}
+                        />
+                      </label>
+                      <button
+                        onClick={() => {
+                          clear();
+                          choose("Latest");
+                        }}
+                      >
+                        Exit focus
+                      </button>
+                    </div>
+                  )}
+                  {mode === "For you" && (
+                    <button onClick={() => navigate("Settings")}>
+                      Adjust your news mix
+                    </button>
+                  )}
+                  {mode === "Watchlist" && (
+                    <button onClick={() => navigate("Radar")}>
+                      Choose countries in Radar
+                    </button>
+                  )}
                   {p.happy && (
                     <div className="strip">
                       <button
@@ -855,6 +1118,9 @@ function Reader({
                         "Discovery",
                         "Health",
                         "Community",
+                        "Wildlife",
+                        "Environment",
+                        "Solutions",
                       ].map((t) => (
                         <button
                           key={t}
@@ -937,6 +1203,7 @@ function Reader({
                       type="search"
                       placeholder="Search headlines or sources"
                       aria-label="Search"
+                      onInput={() => focusOn("")}
                       maxLength={180}
                       value={query}
                       onChange={(e) => search(e.target.value)}
@@ -1140,7 +1407,44 @@ function Reader({
               {home && rest.length > 0 && (
                 <h2 className="latest-label">More headlines</h2>
               )}
-              <div className="cards">{rest.slice(0, limit).map(card)}</div>
+              {mode === "Photo essay" && !library && rest.length > 0 ? (
+                <div className="reading gallery">
+                  <div className="row">
+                    <button
+                      aria-label="Previous photo"
+                      onClick={() =>
+                        rotate((slide + rest.length - 1) % rest.length)
+                      }
+                    >
+                      ← Previous
+                    </button>
+                    {(slide % rest.length) + 1} of {rest.length}
+                    <button
+                      aria-label="Next photo"
+                      onClick={() => rotate((slide + 1) % rest.length)}
+                    >
+                      Next →
+                    </button>
+                  </div>
+                  {card(rest[slide % rest.length], 0)}
+                </div>
+              ) : (
+                <div
+                  className={mode === "Focus" && !library ? "reading" : "cards"}
+                >
+                  {rest.slice(0, limit).map(card)}
+                </div>
+              )}
+              {!library &&
+                results.length > 0 &&
+                [
+                  "Morning paper",
+                  "Daily briefing",
+                  "World in 60 seconds",
+                  "Calm edition",
+                ].includes(mode) && (
+                  <h2 className="latest-label">You’re caught up.</h2>
+                )}
               {rest.length > limit && (
                 <More
                   automatic={p.continuous}

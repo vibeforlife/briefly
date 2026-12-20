@@ -75,6 +75,10 @@ async function request(site: string, url: string, home = false) {
 
 // Fixed public endpoints. Validate each response and its article destinations on every build.
 const direct: Record<string, string> = {
+  "ipsnews.net":"https://www.ipsnews.net/feed/",
+  "thewire.in":"https://thewire.in/feed",
+  "thenewhumanitarian.org":"https://www.thenewhumanitarian.org/rss.xml",
+  "unrwa.org":"https://www.unrwa.org/rss.xml",
   "theconversation.com": "https://theconversation.com/global/articles.atom",
   "bbc.com": "https://feeds.bbci.co.uk/news/world/rss.xml",
   "cbc.ca": "https://www.cbc.ca/webfeed/rss/rss-topstories",
@@ -226,7 +230,7 @@ export async function discover() {
       {
         for (const a of report.articles
           .filter((item) => !item.image)
-          .slice(0, p.kind === "Constructive" ? 5 : 2)) {
+          .slice(0, p.kind === "Constructive" ? 8 : 4)) {
           try {
             const page = await request(
               p.website,

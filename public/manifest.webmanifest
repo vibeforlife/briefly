@@ -1,14 +1,47 @@
 {
- "name":"Briefly4U",
- "short_name":"Briefly4U",
- "id":"/briefly/",
- "start_url":"/briefly/",
- "scope":"/briefly/",
- "display":"standalone",
- "background_color":"#f7f8fa",
- "theme_color":"#4935d6",
- "icons":[
-   {"src":"briefly-192.png","sizes":"192x192","type":"image/png"},
-   {"src":"briefly-512.png","sizes":"512x512","type":"image/png"}
- ]
+  "name": "Briefly4U",
+  "short_name": "Briefly4U",
+  "id": "/briefly/",
+  "start_url": "/briefly/",
+  "scope": "/briefly/",
+  "display": "standalone",
+  "background_color": "#f7faf8",
+  "theme_color": "#006d60",
+  "icons": [
+    {
+      "src": "briefly-v5-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "briefly-v5-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "Your personal newspaper, daily briefing and world news atlas.",
+  "categories": [
+    "news",
+    "magazines"
+  ],
+  "shortcuts": [
+    {
+      "name": "Daily briefing",
+      "url": "/briefly/?open=briefing"
+    },
+    {
+      "name": "Happy News",
+      "url": "/briefly/?open=happy"
+    },
+    {
+      "name": "Library",
+      "url": "/briefly/?open=library"
+    },
+    {
+      "name": "News Radar",
+      "url": "/briefly/?open=radar"
+    }
+  ]
 }

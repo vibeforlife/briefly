@@ -113,7 +113,23 @@ export function headlines(p: Publisher, base: string, html: string) {
       (article && [...descendants(article)].find((n) => n.nodeName === "img"));
     let thumb;
     if (picture) {
-      const path = attr(picture, "data-src") || attr(picture, "src");
+      const candidates = (
+        attr(picture, "data-srcset") ||
+        attr(picture, "srcset") ||
+        ""
+      )
+        .split(",")
+        .map((x) => x.trim().split(/\s+/))
+        .filter(([url]) => url && !url.startsWith("data:"))
+        .sort(
+          (a, b) =>
+            Math.abs(parseInt(a[1]) - 720) - Math.abs(parseInt(b[1]) - 720),
+        );
+      const path =
+        attr(picture, "data-src") ||
+        attr(picture, "data-lazy-src") ||
+        candidates[0]?.[0] ||
+        attr(picture, "src");
       if (path && !/logo|avatar|author/i.test(attr(picture, "class") || "")) {
         try {
           thumb = imageUrl(p.name, new URL(path, base).href);

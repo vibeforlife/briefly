@@ -63,8 +63,9 @@ console.log("Pages headlines", feed.articles.length);
 const shell = [
   "index.html",
   "manifest.webmanifest",
-  "briefly-192.png",
-  "briefly-512.png",
+  "briefly-v5-180.png",
+  "briefly-v5-192.png",
+  "briefly-v5-512.png",
   ...(await readdir("dist/assets"))
     .filter((file) => !file.startsWith("AuthGate"))
     .map((file) => "assets/" + file),

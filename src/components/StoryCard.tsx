@@ -9,7 +9,7 @@ import {
   ArrowUpRight,
   MoreHorizontal,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { related } from "../services/coverage";
 import { type Article, canonicalUrl, label, newest } from "../../shared/news";
 import { type Profile, toggle, happy, visible } from "../services/reader";
@@ -27,6 +27,9 @@ function date(a: Article) {
     : "Date unavailable";
 }
 export function StoryCard({
+  photo,
+  focus,
+  dismiss,
   a,
   lead,
   group,
@@ -37,6 +40,9 @@ export function StoryCard({
   read,
   now,
 }: {
+  photo: boolean;
+  focus?: () => void;
+  dismiss?: () => void;
   a: Article;
   lead: boolean;
   group?: Article[];
@@ -64,7 +70,7 @@ export function StoryCard({
   ].sort(newest);
   const [failed, setFailed] = useState("");
   const image =
-    !p.compact &&
+    (photo || !p.compact) &&
     a.image &&
     a.image.url !== failed &&
     imageUrl(a.source, a.image.url)
@@ -85,8 +91,51 @@ export function StoryCard({
         {b.title}
       </a>
     );
+  const touch = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const options = useRef<HTMLDetailsElement>(null);
+  function cancel() {
+    if (touch.current) clearTimeout(touch.current.timer);
+    touch.current = null;
+  }
   return (
     <article
+      tabIndex={-1}
+      onTouchStart={(e) => {
+        cancel();
+        if (
+          e.touches.length !== 1 ||
+          (e.target as Element).closest("button,input,details,select,textarea")
+        )
+          return;
+        const { clientX: x, clientY: y } = e.touches[0];
+        touch.current = {
+          x,
+          y,
+          timer: (e.target as Element).closest("a")
+            ? 0
+            : window.setTimeout(() => {
+                if (options.current) options.current.open = true;
+                cancel();
+              }, 600),
+        };
+      }}
+      onTouchMove={(e) => {
+        const t = touch.current;
+        if (!t) return;
+        const b = e.touches[0];
+        if (Math.abs(b.clientY - t.y) > 32) cancel();
+        else if (Math.abs(b.clientX - t.x) > 10) clearTimeout(t.timer);
+      }}
+      onTouchCancel={cancel}
+      onTouchEnd={(e) => {
+        const t = touch.current;
+        cancel();
+        if (!t) return;
+        const dx = e.changedTouches[0].clientX - t.x;
+        if (dx > 70 && !saved) star("saved", false);
+        if (dx < -70) dismiss?.();
+      }}
+
       data-story={a.url}
       className={"story" + (seen ? " seen" : "") + (lead ? " lead" : "")}
     >
@@ -105,6 +154,8 @@ export function StoryCard({
               src={image.url}
               alt=""
               referrerPolicy="no-referrer"
+              decoding="async"
+              fetchPriority={lead ? "high" : "auto"}
               loading={lead ? "eager" : "lazy"}
               onError={() => setFailed(image.url)}
             />
@@ -150,6 +201,60 @@ export function StoryCard({
           )}
         </div>
       </div>
+      {timeline.length > 0 && (
+        <details>
+          <summary>
+            Compare coverage ·{" "}
+            {new Set([a, ...timeline].map((b) => b.source)).size} publishers ·{" "}
+            {
+              new Set([a, ...timeline].map((b) => b.region).filter(Boolean))
+                .size
+            }{" "}
+            source regions
+          </summary>
+          <p>
+            Similar headlines may describe different events or repeat one
+            report. They do not confirm each other.
+          </p>
+          <p>
+            {
+              new Set([a, ...timeline].map((x) => x.syndicatedBy || x.source))
+                .size
+            }{" "}
+            distinct source credits ·{" "}
+            {Array.from(
+              new Set(
+                [a, ...timeline]
+                  .map((b) => markets.get(b.source))
+                  .filter(Boolean),
+              ),
+            )
+              .map((c) => marketName(c!))
+              .join(", ") || "Market unknown"}
+          </p>
+          <div className="perspectives">
+            {[a, ...timeline]
+              .sort((a, b) => newest(b, a))
+              .map((b) => (
+                <p key={b.url}>
+                  <strong>
+                    {markets.get(b.source)
+                      ? marketName(markets.get(b.source)!)
+                      : b.region}
+                  </strong>{" "}
+                  · {date(b)} · {b.source}{" "}
+                  {b.syndicatedBy && "via " + b.syndicatedBy}{" "}
+                  {["Institution", "Government agency", "Judicial"].includes(
+                    b.kind,
+                  ) && " · Primary source"}{" "}
+                  {tracked && !tracked.seen.includes(b.url) && <b>New</b>}
+                  <br />
+                  {link(b)}
+                </p>
+              ))}
+          </div>
+        </details>
+      )}
       <div className="row actions">
         <button
           title={saved ? "Remove bookmark" : "Bookmark"}
@@ -202,55 +307,13 @@ export function StoryCard({
           <span>{tracked ? "Unfollow story" : "Follow story"}</span>
         </button>
       </div>
-      {timeline.length > 0 && (
-        <details>
-          <summary>
-            Compare coverage ·{" "}
-            {new Set([a, ...timeline].map((b) => b.source)).size} publishers ·{" "}
-            {
-              new Set([a, ...timeline].map((b) => b.region).filter(Boolean))
-                .size
-            }{" "}
-            source regions
-          </summary>
-          <p>
-            Similar headlines may describe different events or repeat one
-            report. They do not confirm each other.
-          </p>
-          <p>
-            {
-              new Set([a, ...timeline].map((x) => x.syndicatedBy || x.source))
-                .size
-            }{" "}
-            distinct source credits ·{" "}
-            {Array.from(
-              new Set(
-                [a, ...timeline]
-                  .map((b) => markets.get(b.source))
-                  .filter(Boolean),
-              ),
-            )
-              .map((c) => marketName(c!))
-              .join(", ") || "Market unknown"}
-          </p>
-          {[a, ...timeline].sort(newest).map((b) => (
-            <p key={b.url}>
-              {date(b)} · {b.source} {b.syndicatedBy && "via " + b.syndicatedBy}{" "}
-              {["Institution", "Government agency", "Judicial"].includes(
-                b.kind,
-              ) && " · Primary source"}{" "}
-              {tracked && !tracked.seen.includes(b.url) && <b>New</b>}
-              <br />
-              {link(b)}
-            </p>
-          ))}
-        </details>
-      )}
-      <details>
-        <summary>
+      <details className="options" ref={options}>
+        <summary title="Source & reading options">
           <MoreHorizontal size={17} />
           Source &amp; reading options
         </summary>
+        {focus && <button onClick={focus}>Focus on this story</button>}
+        {dismiss && <button onClick={dismiss}>Dismiss for this session</button>}
         <p>
           {publisher?.country &&
             "Publisher market · " + publisher.country + " · "}

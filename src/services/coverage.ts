@@ -23,6 +23,12 @@ export function related(article: Article, feed: Article[]) {
     }
   }
   return [...overlap]
-    .filter(([other, n]) => n >= 4 && similar(article, other))
+    .filter(
+      ([other, n]) =>
+        n >= 4 &&
+        similar(article, other) &&
+        /\b(?:not|no|never|denies|rejects)\b/i.test(article.title) ===
+          /\b(?:not|no|never|denies|rejects)\b/i.test(other.title),
+    )
     .map(([other]) => other);
 }

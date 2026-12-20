@@ -1,7 +1,7 @@
 name: Verify reader (no deployment)
 on:
   push:
-    branches: [briefly-v2, briefly-v3, briefly-v4]
+    branches: [briefly-v2, briefly-v3, briefly-v4, briefly-v5]
   pull_request:
     branches: [main]
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - run: npm run check
 
   edition:
-    if: github.ref == 'refs/heads/briefly-v4'
+    if: github.ref == 'refs/heads/briefly-v4' || github.ref == 'refs/heads/briefly-v5'
     runs-on: ubuntu-latest
     outputs:
       stats: ${{ steps.stats.outputs.stats }}

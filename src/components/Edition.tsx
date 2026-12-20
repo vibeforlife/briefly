@@ -1,3 +1,6 @@
+import { AtlasTools } from "./Paper";
+import type { Profile } from "../services/reader";
+import type { Update } from "./StoryCard";
 import { useState } from "react";
 import { label, time, type Article } from "../../shared/news";
 import { markets, daysBack, marketName } from "../services/desk";
@@ -47,10 +50,16 @@ export function Highlights({
 }
 
 export function Radar({
+  p,
+  update,
+  find,
   articles,
   now,
   open,
 }: {
+  p: Profile;
+  update: Update;
+  find: (q: string) => void;
   articles: Article[];
   now: number;
   open: (topic: string, country: string) => void;
@@ -157,6 +166,7 @@ export function Radar({
           </button>
         </div>
       </section>
+      <AtlasTools {...{ p, update, country, items, find }} />
       <div className="radarGrid">
         <section>
           <h2>Topic changes</h2>

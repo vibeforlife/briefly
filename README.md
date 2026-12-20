@@ -1,6 +1,6 @@
 # Briefly4U v3
 
-Development branch `briefly-v3`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
+Development branch `briefly-v5`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
 
 ## Start locally
 
@@ -58,3 +58,11 @@ Run `NODE_USE_ENV_PROXY=1 node_modules/.bin/tsx dev/audit.ts` to fetch the direc
 Latest and For you group possible matches by headline similarity. Compare coverage shows the publisher links. Radar compares dated headlines available in the current edition across two 24-hour windows. It cannot measure events outside that sample. Briefing duration assumes one minute per selection. Adjust publisher preferences under Source & reading options.
 
 The installed reader caches static application files only. Saved headlines and notes remain in the same browser profile as v2. Reading a publisher article needs an internet connection. Production retains local profiles. Authentication, sync and invitations remain isolated to the development environment. No production Firebase credentials, rules or data are deployed by Pages.
+
+## V5 reader
+
+Open Editions for the morning paper, calm edition, photo essay, Sunday magazine and more. Use the three dots under a story for Focus. Tap a headline to open the original reporting. Swipe right to bookmark and left to dismiss for this session. Settings restores dismissed headlines. Reading habits and the country watchlist stay in the browser. Voice playback requires a local English speech engine.
+
+Country labels describe publisher markets. Name mentions, coverage gaps, possible follow-ups and the calm selection rely on headline matching within the available edition. They can miss stories or produce unrelated matches. The dashboard uses the latest 150 marked stories. The wire and investigative control uses publisher categories because ownership data is unavailable.
+
+After building Pages, run `python tests/mobile.py` with Playwright and Chromium installed. It checks touch targets, gestures, watchlists and shortcut routes using the local build. The [390px mobile screenshot](docs/v5-mobile.png) shows dark mode with external images blocked. Rebuild launcher artwork with `node dev/icons.mjs` on Linux with Chromium at /usr/bin/chromium.

@@ -56,8 +56,12 @@ export function feedbackScore(a: Article, p: Profile) {
 }
 export function goodSection(a: Article) {
   const t = a.title;
-  if (/animal|wildlife|conserv|species|forest|ocean|habitat/i.test(t))
-    return "Nature";
+  if (/wildlife|animal|whale|turtle|elephant|penguin|species/i.test(t))
+    return "Wildlife";
+  if (/renewable|climate|emissions|pollution|recycling|clean energy/i.test(t))
+    return "Environment";
+  if (/solution|solved|tackles|eradicated|reduced/i.test(t)) return "Solutions";
+  if (/conserv|forest|ocean|habitat/i.test(t)) return "Nature";
   if (/health|medical|cancer|hospital|therapy|doctor/i.test(t)) return "Health";
   if (/scien|research|invent|discover|technology|solar/i.test(t))
     return "Discovery";
