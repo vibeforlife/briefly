@@ -1,3 +1,4 @@
+import { Updates } from "./components/Updates";
 import { useRef } from "react";
 import { Mix, Dashboard, Player } from "./components/Paper";
 import { paperModes } from "./services/paper";
@@ -43,9 +44,11 @@ const navIcons = [
   RadarIcon,
 ];
 import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
-const AuthGate = lazy(async () => ({
-  default: (await import("./components/AuthGate")).AuthGate,
-}));
+const AuthGate = import.meta.env.DEV
+  ? lazy(async () => ({
+      default: (await import("./components/AuthGate")).AuthGate,
+    }))
+  : null;
 import { FamilyList } from "./components/FamilyList";
 import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
@@ -174,6 +177,32 @@ function Reader({
       });
     return () => abort.abort();
   }, [version]);
+  const [expanded, expand] = useState("");
+  const retries = useRef(0);
+  useEffect(() => {
+    if (!error) {
+      retries.current = 0;
+      return;
+    }
+    if (loading) return;
+    const retry = () => {
+      if (!document.hidden && navigator.onLine) {
+        wait(true);
+        refresh((v) => v + 1);
+      }
+    };
+    const timer = setInterval(
+      retry,
+      Math.min(300000, 15000 * 2 ** Math.min(5, retries.current++)),
+    );
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [error, loading, version]);
   const [dismissed, hide] = useState<string[]>([]);
   const [notice, notify] = useState(false);
   const [updatesOnly, only] = useState(false);
@@ -546,6 +575,23 @@ function Reader({
       </header>
       <div className="wrap layout">
         <main>
+          {page === "Feed" && (
+            <Updates
+              {...{ feed, error, loading }}
+              reload={() => {
+                wait(true);
+                refresh((v) => v + 1);
+              }}
+            />
+          )}
+          {page === "Feed" &&
+            feed?.generatedAt &&
+            now - feed.generatedAt > 10800000 && (
+              <p className="meta" role="status">
+                Delayed edition · Last published{" "}
+                {new Date(feed.generatedAt).toLocaleString()}
+              </p>
+            )}
           {problem && (
             <p role="alert">
               Saving stopped. Storage is full or this profile changed elsewhere.
@@ -1311,8 +1357,8 @@ function Reader({
                 <p role="alert">
                   News unavailable.{" "}
                   {feed
-                    ? "Showing previous results."
-                    : "Retry with Refresh or open your library."}
+                    ? "Showing previous results. Retrying automatically."
+                    : "Retry with Refresh or open your library. Automatic retry is on."}
                 </p>
               )}
               {!library && feed?.health.some((h) => h.state !== "cached") && (
@@ -1365,8 +1411,8 @@ function Reader({
                           </small>
                         </div>
                         {top.map((a, i) => (
-                          <details key={a.url} className="rail">
-                            <summary>
+                          <div key={a.url} className="rail">
+                            <div className="railTitle">
                               <b>{String(i + 1).padStart(2, "0")}</b>
                               <span>
                                 {a.url.includes(".invalid") ? (
@@ -1388,10 +1434,18 @@ function Reader({
                                     : "report"}
                                 </small>
                               </span>
-                              <em aria-label="Story actions">+</em>
-                            </summary>
-                            {card(a, i + 1)}
-                          </details>
+                              <button
+                                aria-expanded={expanded === a.url}
+                                aria-label={"Story actions for " + a.title}
+                                onClick={() =>
+                                  expand(expanded === a.url ? "" : a.url)
+                                }
+                              >
+                                {expanded === a.url ? "−" : "+"}
+                              </button>
+                            </div>
+                            {expanded === a.url && card(a, i + 1)}
+                          </div>
                         ))}
                       </aside>
                     </div>
@@ -1465,7 +1519,7 @@ export default function App() {
   );
   if (pagesBuild || (import.meta.env.DEV && !fixtures && !emulated))
     return <Account uid="device" />;
-  if (emulated)
+  if (emulated && AuthGate)
     return (
       <Suspense fallback={<p>Loading local authentication…</p>}>
         <AuthGate>{(id) => <Account key={id} uid={id} />}</AuthGate>

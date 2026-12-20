@@ -2,6 +2,8 @@ import { fixtures, pagesBuild } from "../environment";
 import { merge, type Article } from "../../shared/news";
 import { valid } from "./reader";
 export type Feed = {
+  edition?: string;
+  generatedAt?: number;
   articles: Article[];
   health: { id: string; state: string; lastSuccess: number }[];
   directory?: {
@@ -55,6 +57,7 @@ async function parseFeed(
   if (
     (publicOnly && feed.sample !== false) ||
     !Array.isArray(feed.articles) ||
+    !feed.articles.length ||
     !Array.isArray(feed.health) ||
     !feed.articles.every(valid)
   )

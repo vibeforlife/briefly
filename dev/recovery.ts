@@ -21,3 +21,22 @@ export function recover(rows: Row[], previous: Row[], now: number) {
   }
   return restored;
 }
+
+// Apply only to the public snapshot. Never age out personal bookmarks or follows.
+export function currentEdition(items: Article[], now: number) {
+  const seen = new Set<string>();
+  return items.filter((a) => {
+    const stamp = Date.parse(a.publishedAt);
+    if (!editorial(a) || stamp < now - 30 * 86400000 || stamp > now + 300000)
+      return false;
+    const normalized = a.title
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    const key = a.source + "|" + normalized;
+    if (normalized.length >= 32 && seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

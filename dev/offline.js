@@ -1,6 +1,10 @@
 // Only cache the versioned public reader shell. Saved headlines stay in browser storage.
 const files = __SHELL__;
-const cacheName = "briefly-shell-" + files.find((path) => path.endsWith(".js"));
+const cacheName =
+  "briefly-shell-" +
+  files
+    .filter((path) => path.endsWith(".js") || path.endsWith(".css"))
+    .join("-");
 self.addEventListener("install", (event) =>
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files))),
 );
@@ -40,4 +44,7 @@ self.addEventListener("fetch", (event) => {
         ),
     );
   }
+});
+self.addEventListener("message", (event) => {
+  if (event.data === "activate") event.waitUntil(self.skipWaiting());
 });

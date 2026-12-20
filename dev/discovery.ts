@@ -38,7 +38,12 @@ export function advertised(site: string, html: string) {
   }
 }
 
-async function request(site: string, url: string, home = false) {
+async function request(
+  site: string,
+  url: string,
+  home = false,
+  metadataOnly = false,
+) {
   const signal = AbortSignal.timeout(6500);
   for (let i = 0; i < 4; i++) {
     const res = await fetch(owned(site, url), {
@@ -58,6 +63,8 @@ async function request(site: string, url: string, home = false) {
           const chunk = await reader.read();
           if (chunk.done) break;
           body += decoder.decode(chunk.value, { stream: true });
+          if (metadataOnly && (/<\/head>/i.test(body) || body.length >= 180000))
+            break;
         }
       } finally {
         await reader.cancel().catch(() => {});
@@ -75,10 +82,15 @@ async function request(site: string, url: string, home = false) {
 
 // Fixed public endpoints. Validate each response and its article destinations on every build.
 const direct: Record<string, string> = {
-  "ipsnews.net":"https://www.ipsnews.net/feed/",
-  "thewire.in":"https://thewire.in/feed",
-  "thenewhumanitarian.org":"https://www.thenewhumanitarian.org/rss.xml",
-  "unrwa.org":"https://www.unrwa.org/rss.xml",
+  "ipsnews.net": "https://www.ipsnews.net/feed/",
+  "thewire.in": "https://thewire.in/feed",
+  "thenewhumanitarian.org": "https://www.thenewhumanitarian.org/rss.xml",
+  "unrwa.org": "https://www.unrwa.org/rss.xml",
+  "dhakatribune.com": "https://www.dhakatribune.com/feed",
+  "article-14.com": "https://article-14.com/feed",
+  "icc-cpi.int": "https://www.icc-cpi.int/rss/news",
+  "apnews.com": "https://apnews.com/index.rss",
+  "elfaro.net": "https://elfaro.net/en/rss/",
   "theconversation.com": "https://theconversation.com/global/articles.atom",
   "bbc.com": "https://feeds.bbci.co.uk/news/world/rss.xml",
   "cbc.ca": "https://www.cbc.ca/webfeed/rss/rss-topstories",
@@ -112,6 +124,12 @@ const direct: Record<string, string> = {
 };
 
 const sections: Record<string, string> = {
+  "article-14.com": "/category/latest",
+  "972mag.com": "/category/news/",
+  "ipsnews.net": "/news/",
+  "positive.news": "/category/society/",
+  "electronicintifada.net": "/news",
+  "palestinechronicle.com": "/category/news/",
   "icj-cij.org": "/home",
   "icc-cpi.int": "/news",
   "alhaq.org": "/",
@@ -202,6 +220,15 @@ export async function check(p: Publisher) {
       /* Retry during the next scheduled build. */
     }
   }
+  // Try the publisher's alternate canonical host before sitemap discovery.
+  try {
+    const page = await request(p.website, "https://www." + domain + "/", true);
+    const rows = headlines(p, page.url, page.body);
+    if (rows.length)
+      return report("Connected · publisher homepage", page.url, rows);
+  } catch {
+    /* No www homepage. */
+  }
   // Some publishers advertise a dedicated Google News XML sitemap instead of RSS.
   try {
     const index = await request(p.website, p.website + "/robots.txt");
@@ -218,7 +245,9 @@ export async function check(p: Publisher) {
   }
   return report(state);
 }
-export async function discover() {
+export async function discover(
+  previous: { name: string; checked: number; articles: Article[] }[] = [],
+) {
   const pending = registry.filter(
     (p) => p.enabled && p.name !== "Global Voices",
   );
@@ -226,15 +255,21 @@ export async function discover() {
   async function run() {
     for (let p = pending.shift(); p; p = pending.shift()) {
       const report = await check(p);
+      const old = previous.find(
+        (r) => r.name === p.name && Date.now() - r.checked < 86400000,
+      );
+      for (const a of report.articles)
+        a.image ??= old?.articles.find((b) => a.url === b.url)?.image;
       // Cap per-publisher requests. Prefer feed images, then check publisher preview metadata.
       {
         for (const a of report.articles
           .filter((item) => !item.image)
-          .slice(0, p.kind === "Constructive" ? 8 : 4)) {
+          .slice(0, p.kind === "Constructive" ? 10 : 6)) {
           try {
             const page = await request(
               p.website,
               owned(p.website, a.url),
+              true,
               true,
             );
             a.image = socialImage(a.source, page.url, page.body);

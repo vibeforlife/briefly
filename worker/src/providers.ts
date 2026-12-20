@@ -111,7 +111,9 @@ function preview(source: string, a: Record<string, unknown>) {
     if (!tag || /\b(?:width|height)=["']?\d{1,2}["'\s>]/i.test(tag)) continue;
     const url = imageUrl(
       source,
-      clean(tag.match(/\ssrc=["']([^"']+)["']/i)?.[1]),
+      clean(
+        tag.match(/\s(?:data-lazy-src|data-src|src)=["']([^"']+)["']/i)?.[1],
+      ),
     );
     if (url) return { url, credit: clean(a.credit) || source };
   }
@@ -137,6 +139,9 @@ function xmlRows(xml: string) {
       return {
         link: obj(entry).loc,
         title: news.title,
+        thumbnail: list(obj(entry).image).map((im) => ({
+          "@_url": obj(im).loc,
+        })),
         pubDate: news.publication_date,
         language: obj(news.publication).language,
       };

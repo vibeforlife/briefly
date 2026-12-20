@@ -48,6 +48,10 @@ try {
     };
   });
   console.log(result);
+  if (result.requested > result.visible || !result.requested)
+    console.log(
+      "::warning::Some Happy News preview images failed to decode or no images were available",
+    );
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,

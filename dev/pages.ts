@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import type { discover } from "./discovery";
-import { recover, editorial } from "./recovery";
+import { recover, currentEdition } from "./recovery";
 import { live, liveSources } from "./live";
 import { canonicalUrl, merge } from "../shared/news";
 
@@ -52,10 +53,25 @@ const directory = reports.map(
     return { name, state, checked, endpoint };
   },
 );
-feed.articles = merge(feed.articles.filter(editorial));
+const generatedAt = Date.now();
+feed.articles = currentEdition(merge(feed.articles), generatedAt);
+const publishers = new Set(feed.articles.map((a) => a.source));
+if (
+  process.env.GITHUB_ACTIONS &&
+  (publishers.size < 40 || feed.articles.length < 300)
+)
+  throw Error("Severe source outage. Retain previous deployment.");
+const edition = createHash("sha256")
+  .update(JSON.stringify(feed.articles.map((a) => [a.url, a.title])))
+  .digest("hex")
+  .slice(0, 20);
+await writeFile("dist/edition.json", JSON.stringify({ edition, generatedAt }));
 if (!feed.articles.length)
   throw Error("Empty edition. Retain the previous deployment.");
-await writeFile("dist/feed.json", JSON.stringify({ ...feed, directory }));
+await writeFile(
+  "dist/feed.json",
+  JSON.stringify({ ...feed, directory, edition, generatedAt }),
+);
 await writeFile("previous.local", JSON.stringify(reports));
 console.log("Pages headlines", feed.articles.length);
 

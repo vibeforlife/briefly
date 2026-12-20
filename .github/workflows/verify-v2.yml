@@ -1,7 +1,7 @@
 name: Verify reader (no deployment)
 on:
   push:
-    branches: [briefly-v2, briefly-v3, briefly-v4, briefly-v5]
+    branches: [briefly-v2, briefly-v3, briefly-v4, briefly-v5, briefly-v5.1]
   pull_request:
     branches: [main]
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - run: npm run check
 
   edition:
-    if: github.ref == 'refs/heads/briefly-v4' || github.ref == 'refs/heads/briefly-v5'
+    if: github.ref == 'refs/heads/briefly-v4' || github.ref == 'refs/heads/briefly-v5' || github.ref == 'refs/heads/briefly-v5.1'
     runs-on: ubuntu-latest
     outputs:
       stats: ${{ steps.stats.outputs.stats }}
@@ -54,22 +54,13 @@ jobs:
 
       - name: Report source coverage
         id: stats
-        run: |
-          node <<'JS'
-          const { articles, directory } = require('./dist/feed.json')
-          const { appendFileSync } = require('node:fs')
-          const sources = new Set(articles.map(a => a.source))
-          const summary = [
-            directory.filter(d => d.endpoint).length + Number(sources.has('Global Voices')) + '/87 publishing' + (sources.has('NASA') ? ' plus NASA' : ''),
-            articles.length + ' stories',
-            articles.filter(a => a.image).length + ' photos',
-            articles.filter(a => a.kind === 'Constructive' && a.image).length + ' constructive photos',
-            'missing IDs ' + directory.map((d,i) => d.endpoint ? '' : i).filter(i=>i!=='').join('.')
-          ].join(', ')
-          appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n' + directory.map(d => '- ' + d.name + ' — ' + d.state).join('\n'))
-          JS
+        run: node tests/quality.mjs
 
+
+      - name: Install Firefox and WebKit for release checks
+        run: node_modules/.bin/playwright-core install --with-deps firefox webkit
+      - name: Accessibility and browser checks
+        run: node tests/accessibility.mjs --all
 
   summary:
     needs: edition

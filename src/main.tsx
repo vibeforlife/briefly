@@ -13,7 +13,7 @@ import "./v4.css";
 import { pagesBuild } from "./environment";
 if (pagesBuild && "serviceWorker" in navigator) {
   navigator.serviceWorker
-    .register(import.meta.env.BASE_URL + "sw.js")
+    .register(import.meta.env.BASE_URL + "sw.js", { updateViaCache: "none" })
     .catch(() => console.info("Offline shell unavailable"));
 }
 import "./v5.css";

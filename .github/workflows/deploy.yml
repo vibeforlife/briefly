@@ -41,14 +41,14 @@ jobs:
           npm ci --prefix worker --omit=dev
           npm test
 
-      - name: Refresh owner-authorized publishers
-        run: node_modules/.bin/tsx dev/audit.ts
-
       - uses: actions/cache/restore@v4
         with:
           path: previous.local
           key: public-headlines-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: public-headlines-
+
+      - name: Refresh owner-authorized publishers
+        run: node_modules/.bin/tsx dev/audit.ts
 
       - name: Build
         run: npm run build:pages
@@ -60,21 +60,7 @@ jobs:
 
       - name: Report source coverage
         id: stats
-        run: |
-          node <<'JS'
-          const { articles, directory } = require('./dist/feed.json')
-          const { appendFileSync } = require('node:fs')
-          const sources = new Set(articles.map(a => a.source))
-          const summary = [
-            directory.filter(d => d.endpoint).length + Number(sources.has('Global Voices')) + '/87 publishing' + (sources.has('NASA') ? ' plus NASA' : ''),
-            articles.length + ' stories',
-            articles.filter(a => a.image).length + ' photos',
-            articles.filter(a => a.kind === 'Constructive' && a.image).length + ' constructive photos',
-            'missing IDs ' + directory.map((d,i) => d.endpoint ? '' : i).filter(i=>i!=='').join('.')
-          ].join(', ')
-          appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n' + directory.map(d => '- ' + d.name + ' — ' + d.state).join('\n'))
-          JS
+        run: node tests/quality.mjs
 
       - uses: actions/cache/save@v4
         with:

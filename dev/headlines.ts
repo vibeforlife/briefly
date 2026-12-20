@@ -60,10 +60,18 @@ export function headlines(p: Publisher, base: string, html: string) {
   for (const node of descendants(parse(html))) {
     const labeled =
       attr(node, "itemprop") === "headline" ||
-      /(?:^|[ _-])(?:headline|story-title|entry-title|post-title|article-title)(?:[ _-]|$)/i.test(
+      /(?:^|[ _-])(?:headline|story-title|entry-title|post-title|article-title|card-title|teaser-title|promo-title|story-headline|news-title|title-link)(?:[ _-]|$)/i.test(
         attr(node, "class") || "",
       );
-    if (!/^h[123456]$/.test(node.nodeName) && !labeled) continue;
+    const storyAnchor =
+      node.nodeName === "a" &&
+      /\/(?:article|news|stories|story|world|20\d\d)\//.test(
+        attr(node, "href") || "",
+      ) &&
+      "childNodes" in node &&
+      node.childNodes.every((c) => c.nodeName === "#text");
+    if (!/^h[123456]$/.test(node.nodeName) && !labeled && !storyAnchor)
+      continue;
     let anchor: Node | undefined, article: Node | undefined;
     for (let n: Node | null = node; n && "parentNode" in n; n = n.parentNode) {
       if (n.nodeName === "a") anchor = n;
