@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useEffectEvent } from "react";
 import { ArrowUp, X } from "lucide-react";
 import type { Feed } from "../services/feed";
 import { pagesBuild } from "../environment";
@@ -17,6 +17,7 @@ export function Updates({
   const [up, top] = useState(false),
     [next, offer] = useState(""),
     [welcome, guide] = useState(() => !localStorage.getItem("briefly:guide:1"));
+  const refreshStale = useEffectEvent(reload);
   const [worker, upgrade] = useState<ServiceWorker>();
   useEffect(() => {
     const scroll = () => top(window.scrollY > window.innerHeight * 1.5);
@@ -57,6 +58,14 @@ export function Updates({
         });
         if (!r.ok) return;
         const info = await r.json();
+        if (
+          info.edition === feed?.edition &&
+          info.generatedAt > (feed?.generatedAt || 0) &&
+          Date.now() - (feed?.generatedAt || 0) > 10800000
+        ) {
+          refreshStale();
+          return;
+        }
         if (
           info.edition &&
           info.generatedAt > (feed?.generatedAt || 0) &&
@@ -109,7 +118,7 @@ export function Updates({
           Update Briefly4U and reload
         </button>
       )}
-      {next && next !== feed?.edition && !loading && (
+      {!worker && next && next !== feed?.edition && !loading && (
         <button
           className="editionUpdate"
           onClick={() => {

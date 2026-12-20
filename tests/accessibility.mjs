@@ -80,7 +80,17 @@ for (const engine of process.argv.includes("--all")
       );
     }
     console.log(engine.name(), errors.length, "errors");
-    assert.equal(errors.length, 0);
+    assert.equal(errors.length, 0, JSON.stringify(errors));
+  } catch (error) {
+    console.log(
+      "::error::" +
+        engine.name() +
+        " " +
+        String(error)
+          .replace(/[\r\n]+/g, " ")
+          .slice(0, 600),
+    );
+    throw error;
   } finally {
     await browser.close();
   }

@@ -1,6 +1,6 @@
-# Briefly4U v3
+# Briefly4U v5.1
 
-Development branch `briefly-v5`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
+See the [maintenance and product handoff](docs/HANDOFF.md). Development branch `briefly-v5.1`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
 
 ## Start locally
 
@@ -12,7 +12,7 @@ npm ci --prefix worker
 npm run dev
 ```
 
-Open the Vite server at port 5173, path `/briefly/`. The default local profile is Alex. Vite retrieves publisher metadata server-side, caches feeds for 30 minutes and never substitutes test stories on failure. Behind an environment proxy use Node 24.5+ and `NODE_USE_ENV_PROXY=1 npm run dev`. On the shared cloud machine, set `export npm_config_cache=/workspace/.npm-cache` before installation if the home cache is unwritable.
+Open the Vite server at port 5173, path `/briefly/`. The live reader uses a browser-local device profile. Alex is a fixture profile. Vite retrieves publisher metadata server-side, caches feeds for 30 minutes and never substitutes test stories on failure. Behind an environment proxy use Node 24.5+ and `NODE_USE_ENV_PROXY=1 npm run dev`. On the shared cloud machine, set `export npm_config_cache=/workspace/.npm-cache` before installation if the home cache is unwritable.
 
 Use the reading mode selector to compare Latest, Pinned first and Daily briefing. Select Palestine & Israel under topics. Follow a story, bookmark another, and add a private note under Source & reading options. Create a family, copy the group ID and invite Sam. Sign out, choose Sam and accept using that ID. Preferences persist in this browser's local storage, separately from emulator accounts. Headlines open the original article in a new tab. Use Mark read to change reading status. Local data is unencrypted. Never enter real family details.
 

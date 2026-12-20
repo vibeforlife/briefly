@@ -74,9 +74,6 @@ button,
 }
 button {
   justify-content: center;
-  transition:
-    background 0.15s,
-    color 0.15s;
 }
 button:hover,
 summary:hover,

@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     server=ThreadingHTTPServer(("127.0.0.1",0), partial(Handler,directory=folder))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     root=f"http://127.0.0.1:{server.server_port}/briefly/"
-    browser=pw.chromium.launch(executable_path=shutil.which("chromium"))
+    browser=pw.chromium.launch_persistent_context(str(Path(folder)/"chrome"),executable_path=shutil.which("chromium"))
     page=browser.new_page()
     page.set_default_timeout(15000)
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(root) else r.abort())
@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
     session=page.context.new_cdp_session(page)
     manifest=session.send("Page.getAppManifest")
     assert not manifest["errors"],manifest["errors"]
-    print("Installability diagnostics",session.send("Page.getInstallabilityErrors"))
+    diagnostics=session.send("Page.getInstallabilityErrors")["installabilityErrors"]
+    assert not diagnostics,diagnostics
     print("Service worker upgrade, cache cleanup, bookmark and preferences passed")
     browser.close()
     server.shutdown()
