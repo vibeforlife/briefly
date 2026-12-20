@@ -6,7 +6,7 @@ import {
   More,
   Customize,
 } from "./components/Desk";
-import { blank, accepts, arrange } from "./services/desk";
+import { blank, accepts, arrange, happyFront } from "./services/desk";
 import { leading } from "./services/edition";
 import { Radar } from "./components/Edition";
 import { goodSection, groupStories } from "./services/edition";
@@ -47,7 +47,7 @@ import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
 import { emulated, fixtures, pagesBuild } from "./environment";
 import { registry } from "../shared/registry";
-import { type Article, label, topics, time } from "../shared/news";
+import { type Article, label, topics, time, newest } from "../shared/news";
 import { diverseBriefing } from "./services/briefing";
 import {
   type Profile,
@@ -168,13 +168,19 @@ function Reader({
   const previous = store.profile.lastVisit;
   const allowed = items.filter((a) => visible(a, p, now));
   const library = page === "Library";
+  const readUrls = new Set(p.history.map((v) => v.article.url));
   const entries =
     shelf === "Bookmarks"
       ? p.saved
-      : shelf === "Read later"
-        ? p.later
-        : p.history.map((r) => r.article);
-  const readUrls = new Set(p.history.map((v) => v.article.url));
+      : shelf === "Unread bookmarks"
+        ? p.saved.filter((a) => !readUrls.has(a.url))
+        : shelf === "With notes"
+          ? p.saved.filter((a) => p.notes[a.url]?.trim())
+          : shelf === "Tagged"
+            ? p.saved.filter((a) => p.tags[a.url]?.trim())
+            : shelf === "Read later"
+              ? p.later
+              : p.history.map((r) => r.article);
   const matching = (a: Article) =>
     (!p.happy || library || !good || goodSection(a) === good) &&
     accepts(a, advanced, readUrls, now) &&
@@ -195,7 +201,9 @@ function Reader({
   const subset = list.filter(matching);
   const ranked = library
     ? subset
-    : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
+    : mode === "Latest" && (p.compact || p.view === "Grid")
+      ? subset.sort(newest)
+      : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
   const filtered = mode === "Reading week" ? ranked.filter(matching) : ranked;
   const [limit, more] = useState(30);
   const rawResults =
@@ -212,10 +220,13 @@ function Reader({
     !publisher &&
     (mode === "Latest" || mode === "For you");
   const groups = groupStories(edition ? rawResults : []);
-  const results = edition
+  const grouped = edition
     ? rawResults.filter((a) => groups.has(a.url))
     : rawResults.slice();
-  if (edition && mode === "Latest" && !p.compact) {
+  const positiveFront =
+    edition && p.happy && mode === "Latest" ? happyFront(grouped, now) : null;
+  const results = positiveFront?.ordered ?? grouped;
+  if (edition && mode === "Latest" && !positiveFront) {
     const visual = results
       .slice(0, 12)
       .findIndex((a) => a.image && time(a) > now - 86400000);
@@ -228,7 +239,12 @@ function Reader({
     const pos = results.findIndex((a) => a.url === surprise);
     if (pos > 0) results.unshift(...results.splice(pos, 1));
   }
-  const top = feature ? leading(results.slice(1), groups, now) : [];
+  const textOnly = positiveFront?.rail.filter((a) => a !== results[0]);
+  const top = feature
+    ? textOnly?.length
+      ? textOnly
+      : leading(results.slice(1), groups, now)
+    : [];
   const available = feature
     ? results.slice(1).filter((a) => !top.includes(a))
     : results;
@@ -662,7 +678,14 @@ function Reader({
                     />
                   )}
                   <div className="row">
-                    {["Bookmarks", "Read later", "History"].map((x) => (
+                    {[
+                      "Bookmarks",
+                      "Read later",
+                      "History",
+                      "Unread bookmarks",
+                      "With notes",
+                      "Tagged",
+                    ].map((x) => (
                       <button
                         key={x}
                         aria-pressed={shelf === x}
@@ -1069,7 +1092,10 @@ function Reader({
                       {card(results[0], 0)}
                       <aside className="highlights">
                         <div className="sectionline">
-                          Top stories <small>By coverage</small>
+                          Top stories{" "}
+                          <small>
+                            {positiveFront ? "More good news" : "By coverage"}
+                          </small>
                         </div>
                         {top.map((a, i) => (
                           <details key={a.url} className="rail">

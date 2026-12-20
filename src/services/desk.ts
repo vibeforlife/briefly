@@ -1,3 +1,4 @@
+import { diverseBriefing } from "./briefing";
 import { type Article, time } from "../../shared/news";
 import { registry } from "../../shared/registry";
 import { isLikelyPaywalled } from "./paywallService";
@@ -136,4 +137,18 @@ export function daysBack(items: Article[], now: number) {
         (a) => time(a) > now - (7 - i) * day && time(a) <= now - (6 - i) * day,
       ).length,
   );
+}
+
+// The rail is text-only. Reserve recent illustrated reports for the photo cards.
+export function happyFront(items: Article[], now: number) {
+  const recent = items.filter((a) => time(a) > now - 7 * day);
+  const photos = diverseBriefing(
+    recent.filter((a) => a.image),
+    10,
+  );
+  const rail = diverseBriefing(
+    recent.filter((a) => !a.image),
+    5,
+  );
+  return { ordered: [...new Set([...photos, ...items])], rail };
 }

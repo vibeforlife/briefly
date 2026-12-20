@@ -1,3 +1,4 @@
+import { happyFront } from "../src/services/desk";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accepts, arrange, blank, daysBack } from "../src/services/desk";
@@ -54,4 +55,19 @@ test("failed publishers cannot renew the 24-hour recovery window", () => {
     !editorial({ ...a, title: "Sponsored content: promotional offer" }),
   );
   assert.ok(editorial(a));
+});
+test("Happy magazine keeps text reports and promotes only recent photographs", () => {
+  const photo = {
+    ...a,
+    url: a.url + "2",
+    image: { url: "https://www.nasa.gov/example.jpg", credit: "NASA" },
+  };
+  const old = {
+    ...photo,
+    url: a.url + "3",
+    publishedAt: new Date(now - 86400000 * 8).toISOString(),
+  };
+  const { ordered, rail } = happyFront([a, old, photo], now);
+  assert.deepEqual(ordered, [photo, a, old]);
+  assert.deepEqual(rail, [a]);
 });
