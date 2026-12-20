@@ -1,5 +1,6 @@
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import type { discover } from "./discovery";
+import { recover, editorial } from "./recovery";
 import { live, liveSources } from "./live";
 import { canonicalUrl, merge } from "../shared/news";
 
@@ -15,7 +16,7 @@ const approved = new Set([
   "global-voices-technology",
 ]);
 const sources = liveSources.filter((source) => approved.has(source.id));
-const feed = await live(sources);
+const feed = await live(sources, true);
 feed.articles = feed.articles.filter((article) => {
   const url = canonicalUrl(article.url);
   if (!url) return false;
@@ -34,19 +35,28 @@ const reports: Awaited<ReturnType<typeof discover>> = JSON.parse(
     throw e;
   }),
 );
+const previous = JSON.parse(
+  await readFile("previous.local", "utf8").catch(() => "[]"),
+);
+const stale = recover(reports, previous, Date.now());
 const directory = reports.map(
   ({ name, state, checked, endpoint, articles }) => {
     if (articles.length) {
       feed.articles.push(...articles);
-      feed.health.push({ id: name, state: "cached", lastSuccess: checked });
+      feed.health.push({
+        id: name,
+        state: stale.has(name) ? "delayed" : "cached",
+        lastSuccess: checked,
+      });
     }
     return { name, state, checked, endpoint };
   },
 );
-feed.articles = merge(feed.articles);
+feed.articles = merge(feed.articles.filter(editorial));
 if (!feed.articles.length)
   throw Error("Empty edition. Retain the previous deployment.");
 await writeFile("dist/feed.json", JSON.stringify({ ...feed, directory }));
+await writeFile("previous.local", JSON.stringify(reports));
 console.log("Pages headlines", feed.articles.length);
 
 // Offline launch never caches publisher requests, personal data or the live feed.

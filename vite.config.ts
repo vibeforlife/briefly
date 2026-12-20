@@ -33,7 +33,7 @@ export default defineConfig({
     },
     headers: {
       "Content-Security-Policy":
-        `connect-src 'self'${socket} ws://127.0.0.1:5173 ws://127.0.0.1:5174 http://127.0.0.1:8080 http://127.0.0.1:9099; object-src 'none'; base-uri 'self'`,
+        `connect-src 'self'${socket} https://vibeforlife.github.io ws://127.0.0.1:5173 ws://127.0.0.1:5174 http://127.0.0.1:8080 http://127.0.0.1:9099; object-src 'none'; base-uri 'self'`,
     },
   },
   plugins: [

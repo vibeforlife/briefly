@@ -30,7 +30,9 @@ try {
     .filter({ hasText: "Happy News" })
     .waitFor();
   const result = await page.evaluate(async () => {
-    const cards = [...document.querySelectorAll("article")].slice(0, 10);
+    const cards = [...document.querySelectorAll("article")]
+      .filter((a) => a.getBoundingClientRect().height > 0)
+      .slice(0, 10);
     const images = cards.map((c) => c.querySelector("img")).filter(Boolean);
     images.forEach((i) => (i.loading = "eager"));
     await Promise.race([

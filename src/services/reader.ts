@@ -1,3 +1,4 @@
+import { desks, type Filters } from "./desk";
 import { feedbackScore, groupStories, leading } from "./edition";
 import { related } from "./coverage";
 import {
@@ -14,6 +15,15 @@ import { isLikelyPaywalled } from "./paywallService";
 export type Story = { seed: Article; items: Article[]; seen: string[] };
 export type Visit = { article: Article; at: number };
 export type Profile = {
+  view: "Magazine" | "Grid" | "Compact";
+  font: number;
+  dense: boolean;
+  desks: string[];
+  hidden: string[];
+  folders: Record<string, string>;
+  tags: Record<string, string>;
+  session: "Morning" | "Evening" | "Auto";
+  continuous: boolean;
   minutes: number;
   uplift: boolean;
   weights: Record<string, number>;
@@ -41,13 +51,27 @@ export type Profile = {
   later: Article[];
   history: Visit[];
   stories: Story[];
-  presets: { topic: string; query: string }[];
+  presets: {
+    topic: string;
+    query: string;
+    publisher?: string;
+    filters?: Filters;
+  }[];
   lastVisit: number;
   preference: number;
   discovery: number;
 };
 export function empty(): Profile {
   return {
+    view: "Magazine",
+    font: 100,
+    dense: false,
+    desks: [...desks],
+    hidden: ["Underreported", "Around the world", "Deep dives"],
+    tags: {},
+    folders: {},
+    session: "Auto",
+    continuous: true,
     minutes: 10,
     uplift: true,
     weights: {},
@@ -111,6 +135,9 @@ export function decode(raw: string) {
       throw Error("Invalid profile");
   }
   if (
+    ![...p.desks, ...p.hidden].every((s) => desks.includes(s)) ||
+    !Object.values(p.folders).every((s) => typeof s === "string") ||
+    !Object.values(p.tags).every((s) => typeof s === "string") ||
     ![...p.interests, ...p.publishers, ...p.blocked, ...p.pins].every(
       (x) => typeof x === "string",
     ) ||
@@ -290,6 +317,9 @@ export function rank(
       const groups = groupStories(feed);
       const pool = feed.filter((a) => groups.has(a.url));
       const max = [5, 10, 15].includes(p.minutes) ? p.minutes : 10;
+      const evening =
+        p.session === "Evening" ||
+        (p.session === "Auto" && new Date(now).getHours() >= 15);
       const positive = p.uplift ? pool.find((a) => happy(a, p)) : undefined;
       const limit = max - Number(!!positive);
       const followed = new Set(
@@ -301,6 +331,13 @@ export function rank(
       };
       const slot = (fn: (a: Article) => boolean) =>
         add(pool.find((a) => a !== positive && !picks.has(a) && fn(a)));
+      if (evening) slot((a) => !read(a) && time(a) > now - 12 * 3600000);
+      else slot((a) => !read(a) && time(a) > now - 86400000);
+      slot(
+        (a) =>
+          a.kind === "Investigative" ||
+          /long read|explainer|investigation|analysis/i.test(a.title),
+      );
       if (previous) slot((a) => time(a) > previous);
       slot((a) => followed.has(a.url));
       slot((a) => preferred(a, p));

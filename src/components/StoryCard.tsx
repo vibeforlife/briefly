@@ -1,3 +1,4 @@
+import { markets, marketName } from "../services/desk";
 import { registry } from "../../shared/registry";
 import { imageUrl } from "../../shared/images";
 import {
@@ -54,9 +55,13 @@ export function StoryCard({
   const publisher = registry.find((r) => r.name === a.source);
   const others = group ?? related(a, feed).sort(newest);
   const tracked = p.stories.find((s) => s.items.some((b) => b.url === a.url));
-  const timeline = tracked
-    ? tracked.items.filter((b) => b.url !== a.url && visible(b, p, now))
-    : others;
+  const timeline = [
+    ...new Map(
+      [...(tracked?.items || []), ...others]
+        .filter((b) => b.url !== a.url && visible(b, p, now))
+        .map((b) => [b.url, b]),
+    ).values(),
+  ].sort(newest);
   const [failed, setFailed] = useState("");
   const image =
     !p.compact &&
@@ -82,6 +87,7 @@ export function StoryCard({
     );
   return (
     <article
+      data-story={a.url}
       className={"story" + (seen ? " seen" : "") + (lead ? " lead" : "")}
     >
       <div className="story-top">
@@ -145,15 +151,24 @@ export function StoryCard({
         </div>
       </div>
       <div className="row actions">
-        <button aria-pressed={saved} onClick={() => star("saved", saved)}>
+        <button
+          title={saved ? "Remove bookmark" : "Bookmark"}
+          aria-pressed={saved}
+          onClick={() => star("saved", saved)}
+        >
           <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
-          {saved ? "Bookmarked" : "Bookmark"}
-        </button>
-        <button aria-pressed={later} onClick={() => star("later", later)}>
-          <Clock size={17} />
-          Read later
+          <span>{saved ? "Bookmarked" : "Bookmark"}</span>
         </button>
         <button
+          title="Read later"
+          aria-pressed={later}
+          onClick={() => star("later", later)}
+        >
+          <Clock size={17} />
+          <span>Read later</span>
+        </button>
+        <button
+          title={seen ? "Mark unread" : "Mark read"}
           onClick={() =>
             seen
               ? update({
@@ -163,9 +178,10 @@ export function StoryCard({
           }
         >
           <CheckCircle2 size={17} />
-          {seen ? "Mark unread" : "Mark read"}
+          <span>{seen ? "Mark unread" : "Mark read"}</span>
         </button>
         <button
+          title={tracked ? "Unfollow story" : "Follow story"}
           aria-pressed={!!tracked}
           onClick={() =>
             update({
@@ -183,7 +199,7 @@ export function StoryCard({
           }
         >
           <Radio size={17} />
-          {tracked ? "Unfollow story" : "Follow story"}
+          <span>{tracked ? "Unfollow story" : "Follow story"}</span>
         </button>
       </div>
       {timeline.length > 0 && (
@@ -201,9 +217,28 @@ export function StoryCard({
             Similar headlines may describe different events or repeat one
             report. They do not confirm each other.
           </p>
-          {timeline.map((b) => (
+          <p>
+            {
+              new Set([a, ...timeline].map((x) => x.syndicatedBy || x.source))
+                .size
+            }{" "}
+            distinct source credits ·{" "}
+            {Array.from(
+              new Set(
+                [a, ...timeline]
+                  .map((b) => markets.get(b.source))
+                  .filter(Boolean),
+              ),
+            )
+              .map((c) => marketName(c!))
+              .join(", ") || "Market unknown"}
+          </p>
+          {[a, ...timeline].sort(newest).map((b) => (
             <p key={b.url}>
-              {date(b)} · {b.source}{" "}
+              {date(b)} · {b.source} {b.syndicatedBy && "via " + b.syndicatedBy}{" "}
+              {["Institution", "Government agency", "Judicial"].includes(
+                b.kind,
+              ) && " · Primary source"}{" "}
               {tracked && !tracked.seen.includes(b.url) && <b>New</b>}
               <br />
               {link(b)}
@@ -285,37 +320,59 @@ export function StoryCard({
           >
             {happy(a, p) ? "Not Happy News" : "Mark as Happy News"}
           </button>
-          {sample &&
-            window.speechSynthesis?.getVoices().some((v) => v.localService) && (
-              <button
-                onClick={() => {
-                  const voice = speechSynthesis
-                    .getVoices()
-                    .find((v) => v.localService);
-                  if (voice) {
-                    const u = new SpeechSynthesisUtterance(a.title);
-                    u.voice = voice;
-                    speechSynthesis.cancel();
-                    speechSynthesis.speak(u);
-                  }
-                }}
-              >
-                Listen locally
-              </button>
-            )}
+          {window.speechSynthesis?.getVoices().some((v) => v.localService) && (
+            <button
+              onClick={() => {
+                const voice = speechSynthesis
+                  .getVoices()
+                  .find((v) => v.localService);
+                if (voice) {
+                  const u = new SpeechSynthesisUtterance(a.title);
+                  u.voice = voice;
+                  speechSynthesis.cancel();
+                  speechSynthesis.speak(u);
+                }
+              }}
+            >
+              Listen locally
+            </button>
+          )}
         </div>
         {saved && (
-          <label>
-            Private note
-            <textarea
-              aria-label="Private note"
-              maxLength={500}
-              value={p.notes[a.url] || ""}
-              onChange={(e) =>
-                update({ notes: { ...p.notes, [a.url]: e.target.value } })
-              }
-            />
-          </label>
+          <>
+            <label>
+              Folder
+              <input
+                maxLength={50}
+                value={p.folders[a.url] || ""}
+                onChange={(e) =>
+                  update({ folders: { ...p.folders, [a.url]: e.target.value } })
+                }
+              />
+            </label>
+            <label>
+              Tags
+              <input
+                placeholder="Separate with commas"
+                maxLength={180}
+                value={p.tags[a.url] || ""}
+                onChange={(e) =>
+                  update({ tags: { ...p.tags, [a.url]: e.target.value } })
+                }
+              />
+            </label>
+            <label>
+              Private note
+              <textarea
+                aria-label="Private note"
+                maxLength={500}
+                value={p.notes[a.url] || ""}
+                onChange={(e) =>
+                  update({ notes: { ...p.notes, [a.url]: e.target.value } })
+                }
+              />
+            </label>
+          </>
         )}
       </details>
     </article>

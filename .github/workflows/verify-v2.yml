@@ -1,7 +1,7 @@
 name: Verify reader (no deployment)
 on:
   push:
-    branches: [briefly-v2, briefly-v3]
+    branches: [briefly-v2, briefly-v3, briefly-v4]
   pull_request:
     branches: [main]
 permissions:
@@ -18,3 +18,62 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix worker
       - run: npm run check
+
+  edition:
+    if: github.ref == 'refs/heads/briefly-v4'
+    runs-on: ubuntu-latest
+    outputs:
+      stats: ${{ steps.stats.outputs.stats }}
+      happy: ${{ steps.photos.outputs.happy }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix worker --omit=dev
+          npm test
+
+      - name: Refresh owner-authorized publishers
+        run: node_modules/.bin/tsx dev/audit.ts
+
+      - name: Build
+        run: npm run build:pages
+
+      - name: Verify Happy News images in Chrome
+        id: photos
+        run: node tests/images.mjs
+        timeout-minutes: 2
+
+      - name: Report source coverage
+        id: stats
+        run: |
+          node <<'JS'
+          const { articles, directory } = require('./dist/feed.json')
+          const { appendFileSync } = require('node:fs')
+          const sources = new Set(articles.map(a => a.source))
+          const summary = [
+            directory.filter(d => d.endpoint).length + Number(sources.has('Global Voices')) + '/87 publishing' + (sources.has('NASA') ? ' plus NASA' : ''),
+            articles.length + ' stories',
+            articles.filter(a => a.image).length + ' photos',
+            articles.filter(a => a.kind === 'Constructive' && a.image).length + ' constructive photos',
+            'missing IDs ' + directory.map((d,i) => d.endpoint ? '' : i).filter(i=>i!=='').join('.')
+          ].join(', ')
+          appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n' + directory.map(d => '- ' + d.name + ' — ' + d.state).join('\n'))
+          JS
+
+
+  summary:
+    needs: edition
+    name: Checked · ${{ needs.edition.outputs.happy }} · ${{ needs.edition.outputs.stats }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Verification only"

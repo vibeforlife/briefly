@@ -30,7 +30,7 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Bookmark", exact=True).first.click()
     page.reload()
     page.get_by_role("button", name="Library", exact=True).click()
-    expect(page.get_by_text(headline, exact=True).first).to_be_visible()
+    expect(page.locator("article h2").get_by_text(headline, exact=True).first).to_be_visible()
     page.get_by_role("button", name="Sources", exact=True).click()
     page.get_by_text("Global Voices · Connected", exact=False).first.click()
     page.get_by_role("button", name="Show stories from Global Voices", exact=True).click()

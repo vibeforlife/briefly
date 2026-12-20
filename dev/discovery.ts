@@ -222,11 +222,11 @@ export async function discover() {
   async function run() {
     for (let p = pending.shift(); p; p = pending.shift()) {
       const report = await check(p);
-      // Cap per-publisher requests. Prefer feed images, then check the newest constructive stories.
-      if (p.kind === "Constructive") {
+      // Cap per-publisher requests. Prefer feed images, then check publisher preview metadata.
+      {
         for (const a of report.articles
           .filter((item) => !item.image)
-          .slice(0, 4)) {
+          .slice(0, p.kind === "Constructive" ? 5 : 2)) {
           try {
             const page = await request(
               p.website,

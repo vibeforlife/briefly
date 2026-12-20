@@ -28,6 +28,8 @@ with sync_playwright() as playwright:
         button(name).click()
 
     def field(name):
+        if name in ("Reading mode","Topic","Publisher") and not page.get_by_label(name, exact=True).is_visible():
+            page.locator("details.filters:not([open]) summary").first.click()
         return page.get_by_label(name, exact=True)
 
     def logout():

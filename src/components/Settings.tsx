@@ -36,7 +36,14 @@ export function Settings({
           <button
             key={k}
             aria-pressed={p[k]}
-            onClick={() => update({ [k]: !p[k] })}
+            onClick={() =>
+              k === "compact"
+                ? update({
+                    compact: !p.compact,
+                    view: p.compact ? "Magazine" : "Compact",
+                  })
+                : update({ [k]: !p[k] })
+            }
           >
             {
               [

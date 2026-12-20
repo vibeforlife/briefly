@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { label, time, type Article } from "../../shared/news";
-import { registry } from "../../shared/registry";
+import { markets, daysBack, marketName } from "../services/desk";
+import shapes from "../data/markets.json";
 import {
   groupStories,
   leading,
@@ -45,8 +46,6 @@ export function Highlights({
   );
 }
 
-const markets = new Map(registry.map((r) => [r.name, r.country]));
-markets.set("NASA", "US");
 export function Radar({
   articles,
   now,
@@ -54,12 +53,18 @@ export function Radar({
 }: {
   articles: Article[];
   now: number;
-  open: (topic: string) => void;
+  open: (topic: string, country: string) => void;
 }) {
   const [country, setCountry] = useState("");
   const items = articles.filter(
     (a) => !country || markets.get(a.source) === country,
   );
+  const totals = new Map<string, number>();
+  for (const item of articles) {
+    const code = markets.get(item.source);
+    if (code) totals.set(code, (totals.get(code) || 0) + 1);
+  }
+  const history = daysBack(items, now);
   const recent = items.filter((a) => time(a) > now - day);
   const groups = groupStories(recent);
   const trends = movements(items, now);
@@ -78,9 +83,14 @@ export function Radar({
           onChange={(e) => setCountry(e.target.value)}
         >
           <option value="">All publisher markets</option>
-          {[...new Set(articles.map((a) => markets.get(a.source)))]
-            .sort()
-            .map((c) => c && <option key={c}>{c}</option>)}
+          {[...new Set(articles.map((a) => markets.get(a.source)))].sort().map(
+            (c) =>
+              c && (
+                <option key={c} value={c}>
+                  {marketName(c)}
+                </option>
+              ),
+          )}
         </select>
         <span>
           {recent.length} articles · {new Set(recent.map((a) => a.source)).size}{" "}
@@ -91,6 +101,62 @@ export function Radar({
         Based on dated headlines in this edition. Changes compare the preceding
         24 hours. Markets describe publishers, not event locations.
       </p>
+      <section className="atlas">
+        <div>
+          <h2>
+            {country ? marketName(country) : "Explore by publisher market"}
+          </h2>
+          <svg viewBox="0 0 860 425" aria-label="Publisher markets">
+            <g>
+              {shapes.map((shape) => {
+                const n = totals.get(shape.code) || 0;
+                return (
+                  <path
+                    key={shape.title}
+                    d={shape.path}
+                    className={
+                      country === shape.code && country
+                        ? "selected"
+                        : n
+                          ? "populated"
+                          : ""
+                    }
+                    onClick={() =>
+                      n && setCountry(country === shape.code ? "" : shape.code)
+                    }
+                  >
+                    <title>
+                      {shape.title} · {n} articles
+                    </title>
+                  </path>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+        <div>
+          <h2>Last seven days</h2>
+          <p>Dated stories in the current sample, oldest first</p>
+          <div className="history-bars">
+            {history.map((n, i) => (
+              <span key={i}>
+                {n}
+                <i
+                  style={{ height: (100 * n) / Math.max(1, ...history) + "px" }}
+                />
+                <small>
+                  {new Date(now - (6 - i) * day).toLocaleDateString(undefined, {
+                    weekday: "short",
+                  })}
+                </small>
+              </span>
+            ))}
+          </div>
+          <button onClick={() => open("all", country)}>
+            Browse {country ? marketName(country) : "all markets"}
+          </button>
+        </div>
+      </section>
       <div className="radarGrid">
         <section>
           <h2>Topic changes</h2>
@@ -98,7 +164,7 @@ export function Radar({
             <button
               key={t.topic}
               className="trend"
-              onClick={() => open(t.topic)}
+              onClick={() => open(t.topic, country)}
             >
               {label(t.topic)}
               <span>

@@ -1,4 +1,14 @@
-import { Highlights, Radar } from "./components/Edition";
+import {
+  Views,
+  Advanced,
+  BriefTools,
+  Organize,
+  More,
+  Customize,
+} from "./components/Desk";
+import { blank, accepts, arrange } from "./services/desk";
+import { leading } from "./services/edition";
+import { Radar } from "./components/Edition";
 import { goodSection, groupStories } from "./services/edition";
 import { happy } from "./services/reader";
 import { Brand } from "./components/Brand";
@@ -16,7 +26,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Search,
-  ArrowRight,
+  Shuffle,
   CalendarDays,
 } from "lucide-react";
 const navIcons = [
@@ -28,7 +38,7 @@ const navIcons = [
   Settings2,
   RadarIcon,
 ];
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useState, lazy, Suspense, type CSSProperties } from "react";
 const AuthGate = lazy(async () => ({
   default: (await import("./components/AuthGate")).AuthGate,
 }));
@@ -110,6 +120,9 @@ function Reader({
     [loading, wait] = useState(true),
     [version, refresh] = useState(0),
     [now, clock] = useState(Date.now);
+  const [advanced, refine] = useState(blank);
+  const [folder, setFolder] = useState("");
+  const [surprise, shuffle] = useState("");
   const [good, setGood] = useState("");
   const [publisher, filter] = useState(""),
     [directory, find] = useState("");
@@ -161,10 +174,22 @@ function Reader({
       : shelf === "Read later"
         ? p.later
         : p.history.map((r) => r.article);
+  const readUrls = new Set(p.history.map((v) => v.article.url));
   const matching = (a: Article) =>
     (!p.happy || library || !good || goodSection(a) === good) &&
+    accepts(a, advanced, readUrls, now) &&
+    (!library ||
+      shelf !== "Bookmarks" ||
+      !folder ||
+      p.folders[a.url] === folder) &&
     (!publisher || a.source === publisher) &&
-    (!query.trim() || matches(a, query)) &&
+    (!query.trim() ||
+      matches(a, query) ||
+      (library &&
+        [p.notes[a.url], p.tags[a.url], p.folders[a.url]]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()))) &&
     (["all", "top"].includes(topic) || a.topics.includes(topic));
   const list = library ? entries : modeItems(items, mode, p);
   const subset = list.filter(matching);
@@ -180,21 +205,87 @@ function Reader({
         ? filtered.slice(0, 8)
         : diverseBriefing(filtered, 8);
   const edition =
-    !library &&
+    !p.compact &&
+    p.view === "Magazine" &&
+    page === "Feed" &&
     !query &&
     !publisher &&
     (mode === "Latest" || mode === "For you");
   const groups = groupStories(edition ? rawResults : []);
   const results = edition
     ? rawResults.filter((a) => groups.has(a.url))
-    : rawResults;
+    : rawResults.slice();
   if (edition && mode === "Latest" && !p.compact) {
     const visual = results
       .slice(0, 12)
       .findIndex((a) => a.image && time(a) > now - 86400000);
     if (visual > 0) results.unshift(...results.splice(visual, 1));
   }
-  const feature = edition && !p.compact && results.length >= 6;
+  const magazine = edition && !p.compact && p.view === "Magazine";
+  const feature =
+    magazine && results.length >= 6 && !p.hidden.includes("Top stories");
+  if (page === "Feed" && mode === "Latest" && p.happy && surprise) {
+    const pos = results.findIndex((a) => a.url === surprise);
+    if (pos > 0) results.unshift(...results.splice(pos, 1));
+  }
+  const top = feature ? leading(results.slice(1), groups, now) : [];
+  const available = feature
+    ? results.slice(1).filter((a) => !top.includes(a))
+    : results;
+  const home =
+    magazine &&
+    !p.happy &&
+    topic === "all" &&
+    mode === "Latest" &&
+    results.length >= 12;
+  const { blocks, rest } = home
+    ? arrange(
+        available,
+        p,
+        previous,
+        groups,
+        (a) => preferred(a, p),
+        (a) => happy(a, p),
+      )
+    : { blocks: [], rest: available };
+  const positionKey = fixtures ? "" : "briefly:v4:position";
+  useEffect(() => {
+    if (
+      !positionKey ||
+      !feed ||
+      page !== "Feed" ||
+      mode !== "Latest" ||
+      topic !== "all" ||
+      query ||
+      publisher
+    )
+      return;
+    function save() {
+      const node = Array.from(
+        document.querySelectorAll<HTMLElement>("article[data-story]"),
+      ).find((a) => a.getBoundingClientRect().bottom > 90);
+      if (node?.dataset.story)
+        sessionStorage.setItem(positionKey, node.dataset.story);
+    }
+    window.addEventListener("pagehide", save);
+    return () => window.removeEventListener("pagehide", save);
+  }, [positionKey, feed, page, mode, topic, query, publisher]);
+  const [resume, forget] = useState(() =>
+    positionKey ? sessionStorage.getItem(positionKey) : "",
+  );
+  function restore() {
+    more(Math.max(limit, rest.findIndex((a) => a.url === resume) + 5));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        Array.from(
+          document.querySelectorAll<HTMLElement>("article[data-story]"),
+        )
+          .find((n) => n.dataset.story === resume)
+          ?.scrollIntoView({ block: "start" });
+      }),
+    );
+    forget("");
+  }
   const read = (article: Article) =>
     set((old) => ({
       ...old,
@@ -206,7 +297,7 @@ function Reader({
   const card = (a: Article, index: number) => (
     <StoryCard
       key={a.url}
-      lead={index === 0 && !p.compact && !library}
+      lead={feature && a === results[0]}
       {...{ a, p, read, update, now }}
       group={groups.get(a.url)}
       reason={
@@ -244,6 +335,9 @@ function Reader({
     pick("all");
     filter("");
     setGood("");
+    refine(blank);
+    setFolder("");
+    shuffle("");
   };
   const navigate = (to: string) => {
     go(to);
@@ -262,8 +356,11 @@ function Reader({
     .sort((a, b) => b.count - a.count);
   return (
     <div
+      style={{ "--size": p.font / 100 } as CSSProperties}
       className={
-        "reader" +
+        "reader view-" +
+        (p.compact ? "Compact" : p.view) +
+        (p.dense ? " dense" : "") +
         (p.dark ? " dark" : "") +
         (p.compact ? " compact" : "") +
         (p.happy ? " sunshine" : "")
@@ -288,7 +385,7 @@ function Reader({
           >
             {p.dark ? <Sun /> : <Moon />}
           </button>
-          {pagesBuild && <small>Saved on this browser</small>}
+
           {logout && (
             <button
               className="account"
@@ -300,47 +397,26 @@ function Reader({
               <span>{uid}</span>
             </button>
           )}
+          <nav aria-label="Sections">
+            {pages.map((to, i) => {
+              if (!fixtures && !emulated && to === "Family") return null;
+              const Icon = navIcons[i];
+              return (
+                <button
+                  key={to}
+                  aria-current={page === to ? "page" : undefined}
+                  onClick={() => navigate(to)}
+                >
+                  <Icon size={19} />
+                  {to}
+                  {to === "Stories" && unseen ? " · " + unseen : ""}
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
       <div className="wrap layout">
-        <nav aria-label="Sections">
-          {pages.map((to, i) => {
-            if (pagesBuild && to === "Family") return null;
-            const Icon = navIcons[i];
-            return (
-              <button
-                key={to}
-                aria-current={page === to ? "page" : undefined}
-                onClick={() => navigate(to)}
-              >
-                <Icon size={19} />
-                {to}
-                {to === "Stories" && unseen ? " · " + unseen : ""}
-              </button>
-            );
-          })}
-          <div className="shortcuts">
-            <small>QUICK ACCESS</small>
-            {[
-              "Daily briefing",
-              "Following",
-              "Pinned first",
-              "Quick catch-up",
-            ].map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m && page === "Feed"}
-                onClick={() => {
-                  navigate("Feed");
-                  choose(m);
-                }}
-              >
-                {m}
-                <ArrowRight size={15} />
-              </button>
-            ))}
-          </div>
-        </nav>
         <main>
           {problem && (
             <p role="alert">
@@ -355,10 +431,11 @@ function Reader({
             <Radar
               articles={allowed}
               now={now}
-              open={(t) => {
+              open={(t, c) => {
                 navigate("Feed");
                 choose("Latest");
                 pick(t);
+                refine({ ...blank, country: c });
               }}
             />
           )}
@@ -372,6 +449,7 @@ function Reader({
               />
             </p>
           )}
+          {page === "Settings" && <Customize p={p} update={update} />}
           {page === "Settings" && (
             <section>
               <h2>Install Briefly4U</h2>
@@ -568,6 +646,21 @@ function Reader({
               {library ? (
                 <>
                   <h1>Your library</h1>
+                  <p className="meta">
+                    {p.saved.length} bookmarks · {p.later.length} queued ·{" "}
+                    {readUrls.size} stories read across{" "}
+                    {new Set(p.history.map((v) => v.article.source)).size}{" "}
+                    publishers · stored on this device
+                  </p>
+                  {shelf === "Bookmarks" && p.saved.length > 0 && (
+                    <Organize
+                      items={results}
+                      p={p}
+                      update={update}
+                      folder={folder}
+                      setFolder={setFolder}
+                    />
+                  )}
                   <div className="row">
                     {["Bookmarks", "Read later", "History"].map((x) => (
                       <button
@@ -638,7 +731,11 @@ function Reader({
                   </div>
                   <div className="row titlebar">
                     <h1>
-                      {p.happy && mode === "Latest" ? "Happy News" : mode}
+                      {mode === "Latest"
+                        ? p.happy
+                          ? "Happy News"
+                          : "Today"
+                        : mode}
                     </h1>
                     {!fixtures && feed && (
                       <span className="live">
@@ -684,6 +781,9 @@ function Reader({
                     </div>
                   </div>
                   {mode === "Daily briefing" && (
+                    <BriefTools items={results} p={p} update={update} />
+                  )}
+                  {mode === "Daily briefing" && (
                     <div className="row budget">
                       {[5, 10, 15].map((minutes) => (
                         <button
@@ -708,6 +808,23 @@ function Reader({
                   )}
                   {p.happy && (
                     <div className="strip">
+                      <button
+                        disabled={!results.length}
+                        onClick={() => {
+                          const picks = results.filter(
+                            (a) => a.url !== results[0]?.url,
+                          );
+                          const pick =
+                            picks[
+                              crypto.getRandomValues(new Uint32Array(1))[0] %
+                                picks.length
+                            ] || results[0];
+                          shuffle(pick.url);
+                          choose("Latest");
+                        }}
+                      >
+                        <Shuffle size={15} /> Surprise me
+                      </button>
                       {[
                         "",
                         "Kindness",
@@ -787,90 +904,118 @@ function Reader({
                     ))}
                 </div>
               )}
-              <div className="tools">
-                {!library && (
-                  <select
-                    aria-label="Reading mode"
-                    value={mode}
-                    onChange={(e) => {
-                      choose(e.target.value);
-                      clear();
-                    }}
-                  >
-                    {modes.map((m) => (
-                      <option key={m}>{m}</option>
-                    ))}
-                  </select>
-                )}
-                <select
-                  aria-label="Topic"
-                  value={topic}
-                  onChange={(e) => pick(e.target.value)}
-                >
-                  {topics.map((t) => (
-                    <option key={t} value={t}>
-                      {t === "all" ? "All topics" : label(t)}
-                    </option>
-                  ))}
-                </select>
-                <div className="search">
-                  <Search size={18} />
-                  <input
-                    type="search"
-                    placeholder="Search headlines or sources"
-                    aria-label="Search"
-                    maxLength={180}
-                    value={query}
-                    onChange={(e) => search(e.target.value)}
-                  />
+              <div className="toolbar">
+                <div className="tools">
+                  {" "}
+                  <Views p={p} update={update} />
+                  <div className="search">
+                    <Search size={18} />
+                    <input
+                      type="search"
+                      placeholder="Search headlines or sources"
+                      aria-label="Search"
+                      maxLength={180}
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </div>
                 </div>
-              </div>
-              <details className="filters">
-                <summary>
-                  <SlidersHorizontal size={16} /> Filters &amp; saved searches
-                </summary>
-                <select
-                  aria-label="Publisher"
-                  value={publisher}
-                  onChange={(e) => filter(e.target.value)}
-                >
-                  <option value="">All publishers</option>
-                  {[...new Set(list.map((a) => a.source))].sort().map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <button onClick={clear}>Reset filters</button>
-                <button
-                  disabled={p.presets.some(
-                    (x) => x.query === query && x.topic === topic,
-                  )}
-                  onClick={() =>
-                    update({ presets: [...p.presets, { query, topic }] })
-                  }
-                >
-                  Save topic &amp; search
-                </button>
-                {p.presets.map((x, i) => (
-                  <div key={i}>
-                    <button
-                      onClick={() => {
-                        search(x.query);
-                        pick(x.topic);
-                        filter("");
+                <details className="filters">
+                  <summary>
+                    <SlidersHorizontal size={16} /> Filters &amp; saved searches
+                    {publisher || Object.values(advanced).some(Boolean)
+                      ? " · Active"
+                      : ""}
+                  </summary>
+
+                  {!library && (
+                    <select
+                      aria-label="Reading mode"
+                      value={mode}
+                      onChange={(e) => {
+                        choose(e.target.value);
+                        clear();
                       }}
                     >
-                      {label(x.topic)} · {x.query}
-                    </button>
-                    <button
-                      onClick={() =>
-                        update({ presets: p.presets.filter((y) => y !== x) })
-                      }
-                    >
-                      Delete search
-                    </button>
-                  </div>
-                ))}
-              </details>
+                      {modes.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </select>
+                  )}
+                  <select
+                    aria-label="Topic"
+                    value={topic}
+                    onChange={(e) => pick(e.target.value)}
+                  >
+                    {topics.map((t) => (
+                      <option key={t} value={t}>
+                        {t === "all" ? "All topics" : label(t)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Publisher"
+                    value={publisher}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">All publishers</option>
+                    {[...new Set(list.map((a) => a.source))].sort().map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                  <Advanced items={list} filters={advanced} set={refine} />
+                  <button onClick={clear}>Reset filters</button>
+                  <button
+                    disabled={p.presets.some(
+                      (x) =>
+                        x.query === query &&
+                        x.topic === topic &&
+                        (x.publisher || "") === publisher &&
+                        JSON.stringify(x.filters || blank) ===
+                          JSON.stringify(advanced),
+                    )}
+                    onClick={() =>
+                      update({
+                        presets: [
+                          ...p.presets,
+                          { query, topic, publisher, filters: advanced },
+                        ],
+                      })
+                    }
+                  >
+                    Save topic &amp; search
+                  </button>
+                  {p.presets.map((x, i) => (
+                    <div key={i}>
+                      <button
+                        onClick={() => {
+                          search(x.query);
+                          pick(x.topic);
+                          filter(x.publisher || "");
+                          refine(x.filters || blank);
+                        }}
+                      >
+                        {label(x.topic)} · {x.query}
+                        {x.publisher ? " · " + x.publisher : ""}
+                        {x.filters
+                          ? " " +
+                            Object.values(x.filters)
+                              .filter(Boolean)
+                              .map((t) => (t === true ? "photos" : t))
+                              .join(" · ")
+                          : ""}
+                      </button>
+                      <button
+                        onClick={() =>
+                          update({ presets: p.presets.filter((y) => y !== x) })
+                        }
+                      >
+                        Delete search
+                      </button>
+                    </div>
+                  ))}
+                </details>
+              </div>
               {!library && loading && <p role="status">Loading coverage…</p>}
               {!library && error && (
                 <p role="alert">
@@ -886,7 +1031,7 @@ function Reader({
                 </button>
               )}
               {(!loading || library) && (
-                <p className="meta" role="status">
+                <p className="meta countline" role="status">
                   {results.length
                     ? rawResults.length + " stories"
                     : "No matches. Try another mode or adjust filters."}
@@ -909,25 +1054,72 @@ function Reader({
                     }
                   </div>
                 )}
-              {feature && (
-                <div className="front">
-                  {card(results[0], 0)}
-                  <Highlights
-                    items={results.slice(1)}
-                    groups={groups}
-                    now={now}
-                  />
-                </div>
+              {edition &&
+                resume &&
+                results.some((a) => a.url === resume) &&
+                !top.some((a) => a.url === resume) && (
+                  <button className="resume" onClick={restore}>
+                    Continue where I left off
+                  </button>
+                )}
+              {p.desks.map((name) => {
+                if (name === "Top stories" && feature)
+                  return (
+                    <div key={name} className="front">
+                      {card(results[0], 0)}
+                      <aside className="highlights">
+                        <div className="sectionline">
+                          Top stories <small>By coverage</small>
+                        </div>
+                        {top.map((a, i) => (
+                          <details key={a.url} className="rail">
+                            <summary>
+                              <b>{String(i + 1).padStart(2, "0")}</b>
+                              <span>
+                                {a.url.includes(".invalid") ? (
+                                  a.title
+                                ) : (
+                                  <a
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {a.title}
+                                  </a>
+                                )}
+                                <small>
+                                  {a.source} ·{" "}
+                                  {1 + (groups.get(a.url)?.length || 0)}{" "}
+                                  {groups.get(a.url)?.length || 0
+                                    ? "reports"
+                                    : "report"}
+                                </small>
+                              </span>
+                              <em aria-label="Story actions">+</em>
+                            </summary>
+                            {card(a, i + 1)}
+                          </details>
+                        ))}
+                      </aside>
+                    </div>
+                  );
+                const block = blocks.find((b) => b.name === name);
+                return block ? (
+                  <div key={name} className="desk">
+                    <h2>{name}</h2>
+                    <div className="cards">{block.stories.map(card)}</div>
+                  </div>
+                ) : null;
+              })}
+              {home && rest.length > 0 && (
+                <h2 className="latest-label">More headlines</h2>
               )}
-              <div className="cards">
-                {results
-                  .slice(feature ? 1 : 0, limit)
-                  .map((a, i) => card(a, feature ? i + 1 : i))}
-              </div>
-              {results.length > limit && (
-                <button onClick={() => more(limit + 30)}>
-                  Show more stories
-                </button>
+              <div className="cards">{rest.slice(0, limit).map(card)}</div>
+              {rest.length > limit && (
+                <More
+                  automatic={p.continuous}
+                  load={() => more((n) => n + 30)}
+                />
               )}
             </>
           )}
@@ -941,7 +1133,8 @@ export default function App() {
   const [uid, login] = useState(
     () => sessionStorage.getItem(key) ?? (fixtures ? "" : "Alex"),
   );
-  if (pagesBuild) return <Account uid="device" />;
+  if (pagesBuild || (import.meta.env.DEV && !fixtures && !emulated))
+    return <Account uid="device" />;
   if (emulated)
     return (
       <Suspense fallback={<p>Loading local authentication…</p>}>

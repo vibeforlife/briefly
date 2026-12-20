@@ -44,6 +44,12 @@ jobs:
       - name: Refresh owner-authorized publishers
         run: node_modules/.bin/tsx dev/audit.ts
 
+      - uses: actions/cache/restore@v4
+        with:
+          path: previous.local
+          key: public-headlines-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: public-headlines-
+
       - name: Build
         run: npm run build:pages
 
@@ -69,6 +75,11 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT, 'stats=' + summary + '\n')
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n\n' + directory.map(d => '- ' + d.name + ' — ' + d.state).join('\n'))
           JS
+
+      - uses: actions/cache/save@v4
+        with:
+          path: previous.local
+          key: public-headlines-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

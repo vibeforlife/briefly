@@ -56,7 +56,10 @@ const store = {
   },
 };
 let pending: ReturnType<typeof aggregate> | undefined;
-export async function live(sources: Source[] = liveSources) {
+export async function live(
+  sources: Source[] = liveSources,
+  allowEmpty = false,
+) {
   if (!pending) {
     pending = (async () => {
       if (!(await consume(store, "requests", minute, 30, Date.now())))
@@ -67,6 +70,7 @@ export async function live(sources: Source[] = liveSources) {
     });
   }
   const result = await pending;
-  if (!result.articles.length) throw Error("No live feeds available");
+  if (!allowEmpty && !result.articles.length)
+    throw Error("No live feeds available");
   return { ...result, sample: false };
 }

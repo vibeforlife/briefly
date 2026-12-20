@@ -1,4 +1,4 @@
-import { pagesBuild } from "../environment";
+import { fixtures, pagesBuild } from "../environment";
 import { merge, type Article } from "../../shared/news";
 import { valid } from "./reader";
 export type Feed = {
@@ -15,17 +15,45 @@ export type Feed = {
 let cache: { feed: Feed; at: number } | undefined;
 export async function load(signal: AbortSignal, force = false) {
   if (!force && cache && Date.now() - cache.at < 300000) return cache.feed;
+  if (
+    import.meta.env.DEV &&
+    !fixtures &&
+    location.hostname.endsWith("--preview.chatgpt.site")
+  ) {
+    try {
+      const published = await fetch(
+        "https://vibeforlife.github.io/briefly/feed.json",
+        {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+          referrerPolicy: "no-referrer",
+          credentials: "omit",
+          redirect: "error",
+        },
+      );
+      if (published.ok) return await parseFeed(published, signal, true);
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
   const res = await fetch(
     import.meta.env.BASE_URL + (pagesBuild ? "feed.json" : "api/feed"),
     {
       signal: AbortSignal.any([signal, AbortSignal.timeout(22000)]),
       redirect: "error",
+      cache: "no-cache",
     },
   );
+  return parseFeed(res, signal, pagesBuild);
+}
+async function parseFeed(
+  res: Response,
+  signal: AbortSignal,
+  publicOnly: boolean,
+) {
   if (!res.ok) throw Error("News unavailable");
   const feed: Feed = await res.json();
   if (
-    (pagesBuild && feed.sample !== false) ||
+    (publicOnly && feed.sample !== false) ||
     !Array.isArray(feed.articles) ||
     !Array.isArray(feed.health) ||
     !feed.articles.every(valid)
