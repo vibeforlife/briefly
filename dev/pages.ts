@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import type { discover } from "./discovery";
 import { live, liveSources } from "./live";
 import { canonicalUrl, merge } from "../shared/news";
@@ -48,3 +48,19 @@ if (!feed.articles.length)
   throw Error("Empty edition. Retain the previous deployment.");
 await writeFile("dist/feed.json", JSON.stringify({ ...feed, directory }));
 console.log("Pages headlines", feed.articles.length);
+
+// Offline launch never caches publisher requests, personal data or the live feed.
+const shell = [
+  "index.html",
+  "manifest.webmanifest",
+  "briefly-192.png",
+  "briefly-512.png",
+  ...(await readdir("dist/assets"))
+    .filter((file) => !file.startsWith("AuthGate"))
+    .map((file) => "assets/" + file),
+];
+const worker = await readFile("dev/offline.js", "utf8");
+await writeFile(
+  "dist/sw.js",
+  worker.replace("__SHELL__", JSON.stringify(shell)),
+);

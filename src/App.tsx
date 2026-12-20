@@ -1,6 +1,10 @@
+import { Highlights, Radar } from "./components/Edition";
+import { goodSection, groupStories } from "./services/edition";
+import { happy } from "./services/reader";
 import { Brand } from "./components/Brand";
 import {
   Newspaper,
+  Radar as RadarIcon,
   BookMarked,
   Layers,
   Globe2,
@@ -15,7 +19,15 @@ import {
   ArrowRight,
   CalendarDays,
 } from "lucide-react";
-const navIcons = [Newspaper, BookMarked, Layers, Globe2, Users, Settings2];
+const navIcons = [
+  Newspaper,
+  BookMarked,
+  Layers,
+  Globe2,
+  Users,
+  Settings2,
+  RadarIcon,
+];
 import { useEffect, useState, lazy, Suspense } from "react";
 const AuthGate = lazy(async () => ({
   default: (await import("./components/AuthGate")).AuthGate,
@@ -68,7 +80,15 @@ function Account({ uid, logout }: { uid: string; logout?: () => void }) {
   );
 }
 
-const pages = ["Feed", "Library", "Stories", "Sources", "Family", "Settings"];
+const pages = [
+  "Feed",
+  "Library",
+  "Stories",
+  "Sources",
+  "Family",
+  "Settings",
+  "Radar",
+];
 function Reader({
   uid,
   store,
@@ -90,6 +110,7 @@ function Reader({
     [loading, wait] = useState(true),
     [version, refresh] = useState(0),
     [now, clock] = useState(Date.now);
+  const [good, setGood] = useState("");
   const [publisher, filter] = useState(""),
     [directory, find] = useState("");
   const update = (patch: Partial<Profile>) =>
@@ -141,6 +162,7 @@ function Reader({
         ? p.later
         : p.history.map((r) => r.article);
   const matching = (a: Article) =>
+    (!p.happy || library || !good || goodSection(a) === good) &&
     (!publisher || a.source === publisher) &&
     (!query.trim() || matches(a, query)) &&
     (["all", "top"].includes(topic) || a.topics.includes(topic));
@@ -151,12 +173,28 @@ function Reader({
     : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
   const filtered = mode === "Reading week" ? ranked.filter(matching) : ranked;
   const [limit, more] = useState(30);
-  const results =
+  const rawResults =
     topic !== "top"
       ? filtered
       : !library && (mode === "Pinned first" || mode === "Following")
         ? filtered.slice(0, 8)
         : diverseBriefing(filtered, 8);
+  const edition =
+    !library &&
+    !query &&
+    !publisher &&
+    (mode === "Latest" || mode === "For you");
+  const groups = groupStories(edition ? rawResults : []);
+  const results = edition
+    ? rawResults.filter((a) => groups.has(a.url))
+    : rawResults;
+  if (edition && mode === "Latest" && !p.compact) {
+    const visual = results
+      .slice(0, 12)
+      .findIndex((a) => a.image && time(a) > now - 86400000);
+    if (visual > 0) results.unshift(...results.splice(visual, 1));
+  }
+  const feature = edition && !p.compact && results.length >= 6;
   const read = (article: Article) =>
     set((old) => ({
       ...old,
@@ -170,6 +208,26 @@ function Reader({
       key={a.url}
       lead={index === 0 && !p.compact && !library}
       {...{ a, p, read, update, now }}
+      group={groups.get(a.url)}
+      reason={
+        !library && mode === "Daily briefing"
+          ? p.uplift && index === results.length - 1 && happy(a, p)
+            ? "Positive finish"
+            : p.stories.some((s) => s.items.some((x) => x.url === a.url))
+              ? "Following"
+              : preferred(a, p)
+                ? "For you"
+                : a.topics.includes("canada")
+                  ? "Canada"
+                  : previous && time(a) > previous
+                    ? "Since your last visit"
+                    : "Daily selection"
+          : !library && mode === "For you"
+            ? preferred(a, p)
+              ? "Matches your interests"
+              : "Discover"
+            : ""
+      }
       feed={allowed}
     />
   );
@@ -185,6 +243,7 @@ function Reader({
     search("");
     pick("all");
     filter("");
+    setGood("");
   };
   const navigate = (to: string) => {
     go(to);
@@ -204,7 +263,10 @@ function Reader({
   return (
     <div
       className={
-        "reader" + (p.dark ? " dark" : "") + (p.compact ? " compact" : "")
+        "reader" +
+        (p.dark ? " dark" : "") +
+        (p.compact ? " compact" : "") +
+        (p.happy ? " sunshine" : "")
       }
     >
       <header>
@@ -212,7 +274,11 @@ function Reader({
           <Brand />
           <button
             aria-pressed={p.happy}
-            onClick={() => update({ happy: !p.happy })}
+            onClick={() => {
+              navigate("Feed");
+              choose("Latest");
+              update({ happy: !p.happy });
+            }}
           >
             <Smile size={18} /> Happy News
           </button>
@@ -285,11 +351,16 @@ function Reader({
           {feed?.sample && (
             <p className="notice">Test fixtures · Fictional headlines only.</p>
           )}
-          {p.happy && (
-            <p>
-              Happy News filters discovery and coverage using fallible headline
-              rules. Your saved lists remain intact.
-            </p>
+          {page === "Radar" && (
+            <Radar
+              articles={allowed}
+              now={now}
+              open={(t) => {
+                navigate("Feed");
+                choose("Latest");
+                pick(t);
+              }}
+            />
           )}
           {p.goal > 0 && (
             <p>
@@ -300,6 +371,17 @@ function Reader({
                 value={today}
               />
             </p>
+          )}
+          {page === "Settings" && (
+            <section>
+              <h2>Install Briefly4U</h2>
+              <p>
+                Choose Install app in your browser menu, or Share → Add to Home
+                Screen on iPhone. After the first online visit, your saved
+                headlines are available offline in Library. Publisher articles
+                require a connection.
+              </p>
+            </section>
           )}
           {page === "Settings" && (
             <Settings
@@ -555,7 +637,9 @@ function Reader({
                     })}
                   </div>
                   <div className="row titlebar">
-                    <h1>{mode}</h1>
+                    <h1>
+                      {p.happy && mode === "Latest" ? "Happy News" : mode}
+                    </h1>
                     {!fixtures && feed && (
                       <span className="live">
                         {feed.health.filter((h) => h.lastSuccess).length} feeds
@@ -569,6 +653,7 @@ function Reader({
                       </span>
                     )}
                     <button
+                      aria-label="Refresh"
                       disabled={loading}
                       onClick={() => {
                         wait(true);
@@ -577,18 +662,69 @@ function Reader({
                     >
                       <RefreshCw size={16} /> Refresh
                     </button>
+                    <div className="quick">
+                      {[
+                        "Latest",
+                        "For you",
+                        "Daily briefing",
+                        "Following",
+                        "Pinned first",
+                      ].map((m) => (
+                        <button
+                          key={m}
+                          aria-pressed={mode === m}
+                          onClick={() => {
+                            choose(m);
+                            clear();
+                          }}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  {mode === "Pinned first" && (
-                    <p>
-                      Bookmarks first, then pinned publishers, then other
-                      stories.
-                    </p>
+                  {mode === "Daily briefing" && (
+                    <div className="row budget">
+                      {[5, 10, 15].map((minutes) => (
+                        <button
+                          key={minutes}
+                          aria-pressed={p.minutes === minutes}
+                          onClick={() => update({ minutes })}
+                        >
+                          {minutes} min
+                        </button>
+                      ))}
+                      <button
+                        aria-pressed={p.uplift}
+                        onClick={() => update({ uplift: !p.uplift })}
+                      >
+                        Positive finish
+                      </button>
+                      <small>
+                        About a minute per story to scan · full articles take
+                        longer
+                      </small>
+                    </div>
                   )}
-                  {mode === "Following" && (
-                    <p>
-                      Followed stories first, then related coverage and matches
-                      for your publishers, topics and keywords.
-                    </p>
+                  {p.happy && (
+                    <div className="strip">
+                      {[
+                        "",
+                        "Kindness",
+                        "Nature",
+                        "Discovery",
+                        "Health",
+                        "Community",
+                      ].map((t) => (
+                        <button
+                          key={t}
+                          aria-pressed={good === t}
+                          onClick={() => setGood(t)}
+                        >
+                          {t || "All good news"}
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {p.alerts && news.length > 0 && (
                     <p role="status">
@@ -633,25 +769,22 @@ function Reader({
                   )}
                 </>
               )}
-              {!library && (
-                <div className="quick">
-                  {[
-                    "Latest",
-                    "Daily briefing",
-                    "Following",
-                    "Pinned first",
-                  ].map((m) => (
-                    <button
-                      key={m}
-                      aria-pressed={mode === m}
-                      onClick={() => {
-                        choose(m);
-                        clear();
-                      }}
-                    >
-                      {m}
-                    </button>
-                  ))}
+              {!library && !p.happy && (
+                <div className="strip">
+                  {topics
+                    .filter((t) => t !== "top")
+                    .map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => {
+                          pick(t);
+                          more(30);
+                        }}
+                        aria-pressed={topic === t}
+                      >
+                        {t === "all" ? "All topics" : label(t)}
+                      </button>
+                    ))}
                 </div>
               )}
               <div className="tools">
@@ -755,11 +888,42 @@ function Reader({
               {(!loading || library) && (
                 <p className="meta" role="status">
                   {results.length
-                    ? results.length + " stories"
+                    ? rawResults.length + " stories"
                     : "No matches. Try another mode or adjust filters."}
                 </p>
               )}
-              <div className="cards">{results.slice(0, limit).map(card)}</div>
+              {!library &&
+                mode === "Latest" &&
+                results.some(
+                  (a) =>
+                    /^breaking\b/i.test(a.title) && time(a) > now - 3600000,
+                ) && (
+                  <div className="flash">
+                    Breaking ·{" "}
+                    {
+                      results.find(
+                        (a) =>
+                          /^breaking\b/i.test(a.title) &&
+                          time(a) > now - 3600000,
+                      )?.title
+                    }
+                  </div>
+                )}
+              {feature && (
+                <div className="front">
+                  {card(results[0], 0)}
+                  <Highlights
+                    items={results.slice(1)}
+                    groups={groups}
+                    now={now}
+                  />
+                </div>
+              )}
+              <div className="cards">
+                {results
+                  .slice(feature ? 1 : 0, limit)
+                  .map((a, i) => card(a, feature ? i + 1 : i))}
+              </div>
               {results.length > limit && (
                 <button onClick={() => more(limit + 30)}>
                   Show more stories

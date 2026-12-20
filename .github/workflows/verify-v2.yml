@@ -1,7 +1,7 @@
-name: Verify v2 (no deployment)
+name: Verify reader (no deployment)
 on:
   push:
-    branches: [briefly-v2]
+    branches: [briefly-v2, briefly-v3]
   pull_request:
     branches: [main]
 permissions:

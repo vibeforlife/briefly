@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { topics, label } from "../../shared/news";
 import { type Profile, toggle } from "../services/reader";
 import type { Update } from "./StoryCard";
@@ -12,6 +13,7 @@ export function Settings({
   now: number;
   languages: string[];
 }) {
+  const [phrase, setPhrase] = useState("");
   return (
     <section>
       <h1>Reading preferences</h1>
@@ -100,6 +102,40 @@ export function Settings({
           />
         </label>
       </div>
+      <h2>Temporary keyword mutes</h2>
+      <div className="row">
+        <input
+          aria-label="Pause keyword"
+          placeholder="Topic, person or place"
+          value={phrase}
+          maxLength={60}
+          onChange={(e) => setPhrase(e.target.value)}
+        />
+        {[1, 7].map((d) => (
+          <button
+            key={d}
+            disabled={!phrase.trim()}
+            onClick={() => {
+              update({
+                quiet: { ...p.quiet, [phrase.trim()]: now + d * 86400000 },
+              });
+              setPhrase("");
+            }}
+          >
+            Mute {d === 1 ? "24 hours" : "7 days"}
+          </button>
+        ))}
+      </div>
+      {Object.entries(p.quiet)
+        .filter(([, until]) => until > now)
+        .map(([word]) => (
+          <button
+            key={word}
+            onClick={() => update({ quiet: { ...p.quiet, [word]: 0 } })}
+          >
+            Resume {word}
+          </button>
+        ))}
       <h2>Briefing mix</h2>
       <p>
         Targets when enough stories match · {100 - p.preference - p.discovery}%

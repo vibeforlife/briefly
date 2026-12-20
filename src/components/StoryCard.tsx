@@ -1,3 +1,4 @@
+import { registry } from "../../shared/registry";
 import { imageUrl } from "../../shared/images";
 import {
   Bookmark,
@@ -27,6 +28,8 @@ function date(a: Article) {
 export function StoryCard({
   a,
   lead,
+  group,
+  reason,
   p,
   update,
   feed,
@@ -35,6 +38,8 @@ export function StoryCard({
 }: {
   a: Article;
   lead: boolean;
+  group?: Article[];
+  reason?: string;
   p: Profile;
   update: Update;
   feed: Article[];
@@ -46,7 +51,8 @@ export function StoryCard({
     seen = p.history.some((h) => h.article.url === a.url);
   const star = (k: "saved" | "later", on: boolean) =>
     update({ [k]: on ? p[k].filter((b) => b.url !== a.url) : [a, ...p[k]] });
-  const others = related(a, feed).sort(newest);
+  const publisher = registry.find((r) => r.name === a.source);
+  const others = group ?? related(a, feed).sort(newest);
   const tracked = p.stories.find((s) => s.items.some((b) => b.url === a.url));
   const timeline = tracked
     ? tracked.items.filter((b) => b.url !== a.url && visible(b, p, now))
@@ -99,6 +105,7 @@ export function StoryCard({
           </a>
         )}
         <div className="copy">
+          {reason && <small className="reason">{reason}</small>}
           <div className="meta">
             <strong>{a.source}</strong> · {date(a)}{" "}
             {a.region && " · " + a.region} {seen && " · Read"}{" "}
@@ -182,7 +189,7 @@ export function StoryCard({
       {timeline.length > 0 && (
         <details>
           <summary>
-            Related coverage ·{" "}
+            Compare coverage ·{" "}
             {new Set([a, ...timeline].map((b) => b.source)).size} publishers ·{" "}
             {
               new Set([a, ...timeline].map((b) => b.region).filter(Boolean))
@@ -209,6 +216,25 @@ export function StoryCard({
           <MoreHorizontal size={17} />
           Source &amp; reading options
         </summary>
+        <p>
+          {publisher?.country &&
+            "Publisher market · " + publisher.country + " · "}
+          {a.syndicatedBy
+            ? "Syndicated from " + a.syndicatedBy
+            : "Original reporting status unknown"}
+        </p>
+        <p>Adjust recommendations for {a.source}</p>
+        {[-1, 0, 1].map((weight) => (
+          <button
+            key={weight}
+            aria-pressed={(p.weights[a.source] || 0) === weight}
+            onClick={() =>
+              update({ weights: { ...p.weights, [a.source]: weight } })
+            }
+          >
+            {["Less like this", "Neutral", "More like this"][weight + 1]}
+          </button>
+        ))}
         {a.source === "Global Voices" && (
           <a
             target="_blank"

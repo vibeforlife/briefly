@@ -1,3 +1,4 @@
+import { feedbackScore, groupStories, leading } from "./edition";
 import { related } from "./coverage";
 import {
   canonicalUrl,
@@ -13,6 +14,10 @@ import { isLikelyPaywalled } from "./paywallService";
 export type Story = { seed: Article; items: Article[]; seen: string[] };
 export type Visit = { article: Article; at: number };
 export type Profile = {
+  minutes: number;
+  uplift: boolean;
+  weights: Record<string, number>;
+  quiet: Record<string, number>;
   dark: boolean;
   compact: boolean;
   happy: boolean;
@@ -43,6 +48,10 @@ export type Profile = {
 };
 export function empty(): Profile {
   return {
+    minutes: 10,
+    uplift: true,
+    weights: {},
+    quiet: {},
     dark: false,
     compact: false,
     happy: false,
@@ -138,6 +147,7 @@ export function matches(a: Article, query: string) {
 }
 export function preferred(a: Article, p: Profile) {
   return (
+    feedbackScore(a, p) > 0 ||
     matches(a, p.follow) ||
     p.publishers.includes(a.source) ||
     p.pins.includes(a.source) ||
@@ -152,6 +162,9 @@ export function visible(a: Article, p: Profile, now: number) {
     !p.blocked.includes(a.source) &&
     !(p.snooze[a.source] > now) &&
     !matches(a, p.mute) &&
+    !Object.entries(p.quiet).some(
+      ([word, until]) => until > now && matches(a, word),
+    ) &&
     (!p.language || a.language === p.language) &&
     (!p.happy || happy(a, p)) &&
     (!p.paywalls || !isLikelyPaywalled(a.url)) &&
@@ -176,6 +189,7 @@ export function track(stories: Story[], feed: Article[]) {
 }
 export const modes = [
   "Latest",
+  "For you",
   "Pinned first",
   "Daily briefing",
   "Quick catch-up",
@@ -264,8 +278,40 @@ export function rank(
   switch (mode) {
     case "Latest":
       return balanced(feed);
-    case "Daily briefing":
-      return briefing(feed, p);
+    case "For you":
+      return feed
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(preferred(b, p)) - Number(preferred(a, p)) ||
+            feedbackScore(b, p) - feedbackScore(a, p),
+        );
+    case "Daily briefing": {
+      const groups = groupStories(feed);
+      const pool = feed.filter((a) => groups.has(a.url));
+      const max = [5, 10, 15].includes(p.minutes) ? p.minutes : 10;
+      const positive = p.uplift ? pool.find((a) => happy(a, p)) : undefined;
+      const limit = max - Number(!!positive);
+      const followed = new Set(
+        p.stories.flatMap((s) => s.items.map((a) => a.url)),
+      );
+      const picks = new Set<Article>();
+      const add = (a?: Article) => {
+        if (a && a !== positive && picks.size < limit) picks.add(a);
+      };
+      const slot = (fn: (a: Article) => boolean) =>
+        add(pool.find((a) => a !== positive && !picks.has(a) && fn(a)));
+      if (previous) slot((a) => time(a) > previous);
+      slot((a) => followed.has(a.url));
+      slot((a) => preferred(a, p));
+      const top = leading(pool, groups, now);
+      top.slice(0, max === 5 ? 1 : 3).forEach(add);
+      slot((a) => a.topics.includes("canada"));
+      slot((a) => !groups.get(a.url)?.length);
+      briefing(pool, p, max).forEach(add);
+      pool.forEach(add);
+      return [...picks, ...(positive ? [positive] : [])];
+    }
     case "Quick catch-up":
       return diverseBriefing(
         feed.filter((a) => !read(a)),

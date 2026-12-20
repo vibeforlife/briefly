@@ -1,6 +1,6 @@
-# Briefly4U v2
+# Briefly4U v3
 
-Development branch `briefly-v2`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
+Development branch `briefly-v3`. The private development reader uses live public headlines from Global Voices, The Conversation and NASA. No production services or credentials are required. Anyone with access to the browser can open its local profiles.
 
 ## Start locally
 
@@ -49,6 +49,12 @@ Stop the ordinary dev server first. Use the local Google popup or the test sign-
 - [Feature matrix, results and continuation checklist](docs/status.md)
 - [Original v2 roadmap](docs/v2-roadmap.md)
 
-## GitHub Pages candidate
+## GitHub Pages
 
 Run `NODE_USE_ENV_PROXY=1 node_modules/.bin/tsx dev/audit.ts` to fetch the directory, then `npm run build:pages` and `python tests/pages.py`. The smoke test serves local files at a simulated Pages origin. The Pages workflow builds a static feed on pushes to main, by manual dispatch from main and on an hourly schedule. Refresh reads the published snapshot. A fresh upstream fetch requires another build. A failed publisher is isolated. The Pages edition checks 87 publishers plus NASA and stores reader data in the current browser. It does not access the old shared Firestore records, offer account sync or enable family sharing. The standard development build still blocks remote hosting.
+
+## V3 reader
+
+Latest and For you group possible matches by headline similarity. Compare coverage shows the publisher links. Radar compares dated headlines available in the current edition across two 24-hour windows. It cannot measure events outside that sample. Briefing duration assumes one minute per selection. Adjust publisher preferences under Source & reading options.
+
+The installed reader caches static application files only. Saved headlines and notes remain in the same browser profile as v2. Reading a publisher article needs an internet connection. Production retains local profiles. Authentication, sync and invitations remain isolated to the development environment. No production Firebase credentials, rules or data are deployed by Pages.

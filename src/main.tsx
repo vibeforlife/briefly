@@ -6,5 +6,12 @@ import "./index.css";
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <App />
-  </React.StrictMode>
+  </React.StrictMode>,
 );
+import "./v3.css";
+import { pagesBuild } from "./environment";
+if (pagesBuild && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register(import.meta.env.BASE_URL + "sw.js")
+    .catch(() => console.info("Offline shell unavailable"));
+}
