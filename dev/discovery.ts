@@ -1,3 +1,4 @@
+import { isHappyNews } from "../src/services/happyNews";
 import { merge } from "../shared/news";
 import { registry } from "../shared/registry";
 import { canonicalUrl, type Article } from "../shared/news";
@@ -304,6 +305,7 @@ export async function discover(
       {
         for (const a of report.articles
           .filter((item) => !item.image)
+          .sort((a, b) => Number(isHappyNews(b)) - Number(isHappyNews(a)))
           .slice(0, p.kind === "Constructive" ? 10 : 6)) {
           try {
             const page = await request(

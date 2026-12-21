@@ -64,6 +64,10 @@ test("benefits and celebrations qualify, politics and distress stay out", () => 
     "Good neighbors came together to celebrate a birthday",
   ];
   const negative = [
+    "France investigates Jewish schools over reports students volunteered at IDF bases",
+    "BC Hydro, a Canadian leader in renewable power, is hiring a gas guru",
+    "Robots build solar farms as US solar power growth faces labor shortage",
+    "Forest conservation fundraiser runs for office",
     "Supporters donate money to election campaign",
     "Volunteers help after earthquake",
     "Wildlife crossing closed after crash",

@@ -27,14 +27,15 @@ console.log(
     selected.filter((a) => a.image).length +
     " photo links",
 );
-for (const name of publishers) {
-  const list = selected.filter((a) => a.source === name);
-  for (let i = 0; i < list.length; i += 10)
-    console.log(
-      "::notice::" +
-        JSON.stringify([
-          name,
-          ...list.slice(i, i + 10).map((a) => a.title),
-        ]).replaceAll("%", "%25"),
-    );
+// Keep the sampled review inside GitHub's check annotation size and count limits.
+const rows = selected.map((a) => [a.source, a.title]);
+let batch: string[][] = [];
+for (const row of rows) {
+  if (JSON.stringify([...batch, row]).length > 3200) {
+    console.log("::notice::" + JSON.stringify(batch).replaceAll("%", "%25"));
+    batch = [];
+  }
+  batch.push(row);
 }
+if (batch.length)
+  console.log("::notice::" + JSON.stringify(batch).replaceAll("%", "%25"));

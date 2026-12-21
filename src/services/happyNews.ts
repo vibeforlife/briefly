@@ -7,7 +7,7 @@ const exclude = [
   /\b(?:dead|deadly|deaths?|dies?|died|dying|fatal\w*|injur\w*|missing|traged\w*|tragic|grief|mourning|loss|victims?|bodies|survivors?|trauma\w*|heartbreak\w*|bullying|orphan\w*|funeral|obituary|buried alive|goodbye|jawbone)\b/,
   /\b(?:crash\w*|flood\w*|wildfires?|earthquake\w*|disasters?|catastroph\w*|famine|crisis|conflict|disputes?|shooting|corruption|ransom|extremism|homelessness|cuts to|slashes|poverty worsens|scandal|accused|charged|critici\w*|backlash|rallies|abandoned|hunger|malnutrition|brutal|abduction|struggles?|sues|sued|fined|banned|ban|closes?|closing|closed|clashes?|opposes?|defeat|outbreak\w*|shattered|fraud|scams?|setbacks?|threat\w*|fear\w*|warning\w*|layoffs?|hurricane\w*|devastat\w*|mortality|eviction\w*|drown\w*|emergency|suffering|trapped|sinking|painful|danger\w*)\b/,
   /\b(?:no|not|never|fails?|failed|failure|denied|refuses?|despite|but|amid|could|might|may|hopes? to|plans? to|promises? to)\b|n't\b|\?/,
-  /\b(?:campaign|election\w*|president\w*|minister\w*|politic\w*|senator\w*|parliament\w*|trump|netanyahu|government|congress|candidate\w*|voters?|sanctions?|court|lawsuit|tariffs?|investigation|protests?|stocks?|shareholders?|betting|jackpot)\b/,
+  /\b(?:campaign|election\w*|president\w*|minister\w*|politic\w*|senator\w*|parliament\w*|trump|netanyahu|government|congress|candidate\w*|voters?|sanctions?|court|lawsuit|tariffs?|investigat\w*|idf|troops?|runs? for office|shortages?|hiring|fired|critics?|weeks to live|months to live|protests?|stocks?|shareholders?|betting|jackpot)\b/,
   /\b(?:podcast|transcript|horoscope|astrology|good news in history|sponsored|gift guide|coupon|promo code|lottery|black friday|shopping|discount|opinion|rumou?rs?)\b/,
 ];
 const clearWin = [
@@ -16,14 +16,14 @@ const clearWin = [
   /\b(?:wins?|won|receives?)\b.*\b(?:medal of honor|humanitarian award|bravery award|peace prize)\b/,
   /\b(?:acts? of kindness|heartwarming|happy ending|reunited|reunites|reunion|reuniting|finds? (?:a |their )?forever home|returns? home safely|pay it forward|pays it forward|random kindness|kindness test|makes? (?:a |their )?dreams? come true|dream comes true)\b/,
   /\b(?:volunteers? (?:help|deliver|build|plant)|gives? back|free meals|grants? wishes|wins? (?:a )?scholarship|saved from extinction|released (?:back )?into the wild|newborn (?:cub|calf|panda)|welcomes? (?:a )?(?:baby|newborn))\b/,
-  /\b(?:successful treatment|in remission|regains? (?:sight|hearing)|walks? again|clean energy milestone|expanded access to (?:education|healthcare|clean water)|reduced poverty|lifesaving transplants?|saves? lives|saved (?:[\d.,]+ (?:million )?)?lives|cancer.free)\b/,
+  /\b(?:successful treatment|in remission|regains? (?:sight|hearing)|walks? again|clean energy milestone|expanded access to (?:education|healthcare|clean water)|reduced poverty|lifesaving transplants?|saves? lives|saved (?:[\d.,]+ (?:million )?)?lives|cancer[ -]free)\b/,
   /\b(?:breakthrough|milestone)\b.*\b(?:helps?|powers?|heals?|saves? lives|restores?)\b/,
 ];
 // Require both a beneficiary and a positive development, in either order.
 const outcomes: [RegExp, RegExp][] = [
   [
     /\b(?:school\w*|families|children|kids|students?|community|communities|libraries|library|charit\w*|shelters?|food banks?|hospital\w*|nonprofit\w*|patients?|neighbors?|neighbours?|villages?|wheelchair|homeless|seniors?|refugees?|orphans?)\b/,
-    /\b(?:donat\w*|gifted|fundrais\w*|rais(?:ed|es|ing) [£$€₹]?\d|builds? (?:homes?|schools?|gardens?|libraries)|built (?:homes?|schools?|gardens?|libraries)|free (?:care|books?|food|education|housing|rides?|medical)|helps? (?:families|children|kids|students|communities|fund|build)|helped (?:families|children|students)|volunteer\w*|came together|brings? together|brought .* together|gives? away|surprises?|scholarships?|grants?|pays? for|pool money|finally reach)\b/,
+    /\b(?:donat\w*|gifted|fundrais\w*|rais(?:ed|es|ing) [£$€₹]?\d|builds? (?:homes?|schools?|gardens?|libraries)|built (?:homes?|schools?|gardens?|libraries)|free (?:care|books?|food|education|housing|rides?|medical)|helps? (?:families|children|kids|students|communities|fund|build)|helped (?:families|children|students)|volunteer(?:s|ed)? (?:at a shelter|with a charity|to help)|came together|brings? together|brought .* together|gives? away|surprises?|scholarships?|grants?|pays? for|pool money|finally reach)\b/,
   ],
   [
     /\b(?:pupp\w*|kittens?|pets?|dogs?|cats?|animals?|birds?|turtles?|penguins?|pandas?|koalas?|elephants?|whales?|dolphins?|seals?|wildlife|kangaroo\w*|horses?|bears?|cubs?|plants?|orchids?)\b/,
@@ -35,11 +35,11 @@ const outcomes: [RegExp, RegExp][] = [
   ],
   [
     /\b(?:solar|renewable\w*|clean energy|clean water|safe water|recycling|electric vehicles?|wind power)\b/,
-    /\b(?:powers?|powered|go solar|goes solar|record high|milestone|outselling|overtakes?|reaches?|delivers?|first ever|launches?|gets? access)\b/,
+    /\b(?:powers|powered|panels power|go solar|goes solar|record high|milestone|outselling|overtakes?|reaches?|delivers?|first ever|launches?|gets? access)\b/,
   ],
   [
     /\b(?:sight|hearing|blind|deaf|mobility|vision|healthcare|drinking water|electricity)\b/,
-    /\b(?:restores?|restored|regained|for the first time|brings? .* to|access to|life.changing)\b/,
+    /\b(?:restores?|restored|regained|for the first time|brings? .* to|access to|life[ -]changing)\b/,
   ],
   [
     /\b(?:artist\w*|filmmaker\w*|film|musician\w*|student\w*|children|teen\w*|athlete\w*|para games|teacher\w*|youngster\w*)\b/,
