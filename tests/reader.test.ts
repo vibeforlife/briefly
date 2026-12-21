@@ -193,3 +193,23 @@ test("Happy News requires uplifting evidence even at constructive publishers", (
   p.ratings[story.url] = false;
   assert.equal(visible(story, p, now), false);
 });
+
+test("Latest filters before sorting in Magazine, Grid and Compact", () => {
+  const headlines = [
+    "OpenAI offers select firms access to powerful internal AI models days after agents go off",
+    "Netanyahu doubles down on claim that Liberman overruled order to attack Iran upon entering Defense Ministry",
+    "Netanyahu says he ordered fresh attack on Iran but was stopped",
+  ].map((title, i) => ({ ...a, title, url: a.url + "-" + i }));
+  for (const view of ["Magazine", "Grid", "Compact"] as const) {
+    const p = empty();
+    p.view = view;
+    p.compact = view === "Compact";
+    p.happy = true;
+    assert.deepEqual(rank([...headlines, a], "Latest", p, 0, now), [a], view);
+    p.hideRead = true;
+    p.history = [{ article: a, at: now }];
+    assert.deepEqual(rank([...headlines, a], "Latest", p, 0, now), [], view);
+    p.happy = false;
+    assert.equal(rank([...headlines, a], "Latest", p, 0, now).length, 3);
+  }
+});

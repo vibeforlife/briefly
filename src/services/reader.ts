@@ -322,7 +322,7 @@ export function rank(
     );
   switch (mode) {
     case "Latest":
-      return balanced(feed);
+      return p.compact || p.view === "Grid" ? feed.sort(newest) : balanced(feed);
     case "Daily briefing": {
       const groups = groupStories(feed);
       const pool = feed.filter((a) => groups.has(a.url));

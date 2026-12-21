@@ -54,7 +54,7 @@ import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
 import { emulated, fixtures, pagesBuild } from "./environment";
 import { registry } from "../shared/registry";
-import { type Article, label, topics, time, newest } from "../shared/news";
+import { type Article, label, topics, time } from "../shared/news";
 import { diverseBriefing } from "./services/briefing";
 import {
   type Profile,
@@ -289,9 +289,7 @@ function Reader({
   const subset = list.filter(matching);
   const ranked = library
     ? subset
-    : mode === "Latest" && (p.compact || p.view === "Grid")
-      ? subset.sort(newest)
-      : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
+    : rank(mode === "Reading week" ? items : subset, mode, p, previous, now);
   const filtered = mode === "Reading week" ? ranked.filter(matching) : ranked;
   const [limit, more] = useState(30);
   const rawResults =
