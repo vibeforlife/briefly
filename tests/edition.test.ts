@@ -6,7 +6,10 @@ const now = Date.now();
 const articles = Array.from({ length: 20 }, (_, i) => ({
   url: "https://example.org/" + i,
   source: "Publisher " + i,
-  title: "Story " + i,
+  title:
+    i === 19
+      ? "Story 19 · Volunteers help plant a community garden"
+      : "Story " + i,
   topics: ["science"],
   language: "en",
   region: "",
@@ -30,13 +33,11 @@ test("briefing length and optional positive finish respect explicit exclusions",
   assert.equal(rank(articles, "For you", p, 0, now)[0], articles[5]);
 });
 test("comparison groups matching headlines, discounts common syndication and excludes old matches", () => {
-  const reports = articles
-    .slice(0, 3)
-    .map((a) => ({
-      ...a,
-      title: "Storm damage closes coastal railway",
-      syndicatedBy: "wire",
-    }));
+  const reports = articles.slice(0, 3).map((a) => ({
+    ...a,
+    title: "Storm damage closes coastal railway",
+    syndicatedBy: "wire",
+  }));
   reports[2].publishedAt = new Date(now - day * 3).toISOString();
   const groups = groupStories(reports);
   assert.equal(groups.size, 2);

@@ -160,3 +160,36 @@ test("Following keeps the original story ahead of coverage and interest matches 
   p.stories = [];
   assert.deepEqual(following(), [other]);
 });
+
+test("Happy News requires uplifting evidence even at constructive publishers", () => {
+  const p = empty();
+  p.happy = true;
+  const story = {
+    ...a,
+    kind: "Constructive",
+    url: "https://www.goodnewsnetwork.org/example",
+  };
+  for (const title of [
+    "Podcast transcript for Monday",
+    "Good News in History, December 19",
+    "Bodies recovered from river",
+    "Volunteers help after devastating floods",
+    "Family reunited after deadly shooting",
+    "Could a forest be restored?",
+    "Military breakthrough helps offensive",
+    "Family reunited but still facing eviction",
+    "Power restored to downtown offices",
+  ]) {
+    assert.equal(visible({ ...story, title }, p, now), false, title);
+  }
+  for (const title of [
+    "Sea turtles released back into the wild",
+    "Volunteers help build a neighbourhood garden",
+    "Solar storage breakthrough powers a rural hospital",
+    "Lost dog reunited with family",
+  ]) {
+    assert.equal(visible({ ...story, title }, p, now), true, title);
+  }
+  p.ratings[story.url] = false;
+  assert.equal(visible(story, p, now), false);
+});
