@@ -54,7 +54,7 @@ import { Settings } from "./components/Settings";
 import { StoryCard } from "./components/StoryCard";
 import { emulated, fixtures, pagesBuild } from "./environment";
 import { registry } from "../shared/registry";
-import { type Article, label, topics, time } from "../shared/news";
+import { type Article, label, topics, time, newest } from "../shared/news";
 import { diverseBriefing } from "./services/briefing";
 import {
   type Profile,
@@ -207,7 +207,10 @@ function Reader({
   const [notice, notify] = useState(false);
   const [updatesOnly, only] = useState(false);
   const pull = useRef<number | null>(null);
-  const items = feed?.articles || [];
+  const items =
+    p.happy && page === "Feed" && feed?.happyArchive?.length
+      ? [...feed.articles, ...feed.happyArchive].sort(newest)
+      : feed?.articles || [];
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (

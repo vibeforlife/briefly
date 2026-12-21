@@ -120,3 +120,9 @@ The icon generator reads SVG paths from `src/components/Brand.tsx`. Run `node de
 ### Recommended order
 
 Start with themes for a low-risk local change. Next complete optional accounts and conflict handling in emulators. Add family sharing only once authenticated isolation and revocation tests pass. Keep each milestone independently reversible.
+
+## Happy News collection
+
+The owner confirmed 30-day retention for headline links and publisher previews from the existing 87 publishers. NASA and new publishers are outside this retention grant. Additional sections in `dev/discovery.ts` use the same approved domains. Review the headline rules in `src/services/happyNews.ts` against actual stories and keep negative regression cases in `tests/collection.test.ts`. Personal ratings live only in the reader profile.
+
+Production builds restore `happy.local` alongside `previous.local`. The collection retains up to 300 qualifying reports. Dated entries age out at 30 days from publication. Undated reports expire 30 days after the last successful observation. A failed source cannot renew that timestamp. The public snapshot includes only the extra entries in `happyArchive`. They appear in Happy News and stay out of regular Latest. A cache eviction starts a fresh collection. Browser bookmarks remain separate. The review workflow exercises the happy-collection branch without deploying.

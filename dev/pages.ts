@@ -1,3 +1,4 @@
+import { collect } from "./collection";
 import { createHash } from "node:crypto";
 import { readFile, writeFile, readdir } from "node:fs/promises";
 import type { discover } from "./discovery";
@@ -61,8 +62,17 @@ if (
   (publishers.size < 40 || feed.articles.length < 300)
 )
   throw Error("Severe source outage. Retain previous deployment.");
+const { retained, extra } = collect(
+  feed.articles,
+  JSON.parse(await readFile("happy.local", "utf8").catch(() => "[]")),
+  generatedAt,
+  stale,
+);
+await writeFile("happy.local", JSON.stringify(retained));
 const edition = createHash("sha256")
-  .update(JSON.stringify(feed.articles.map((a) => [a.url, a.title])))
+  .update(
+    JSON.stringify([...feed.articles, ...extra].map((a) => [a.url, a.title])),
+  )
   .digest("hex")
   .slice(0, 20);
 await writeFile("dist/edition.json", JSON.stringify({ edition, generatedAt }));
@@ -70,7 +80,13 @@ if (!feed.articles.length)
   throw Error("Empty edition. Retain the previous deployment.");
 await writeFile(
   "dist/feed.json",
-  JSON.stringify({ ...feed, directory, edition, generatedAt }),
+  JSON.stringify({
+    ...feed,
+    directory,
+    edition,
+    generatedAt,
+    happyArchive: extra,
+  }),
 );
 await writeFile("previous.local", JSON.stringify(reports));
 console.log("Pages headlines", feed.articles.length);

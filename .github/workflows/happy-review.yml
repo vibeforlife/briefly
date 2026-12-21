@@ -17,3 +17,5 @@ jobs:
       - run: node_modules/.bin/tsx dev/audit.ts
       - run: npm run build:pages
       - run: node_modules/.bin/tsx tests/review-happy.ts
+      - run: node tests/images.mjs
+      - run: npm test

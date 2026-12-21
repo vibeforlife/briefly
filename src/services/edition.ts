@@ -56,15 +56,34 @@ export function feedbackScore(a: Article, p: Profile) {
 }
 export function goodSection(a: Article) {
   const t = a.title;
-  if (/wildlife|animal|whale|turtle|elephant|penguin|species/i.test(t))
+  if (
+    /wildlife|animal|whale|turtle|elephant|penguin|species|puppy|kitten|\b(?:dogs?|cats?|fish|birds?|salmon|sloths?|crocodile|dolphins?|kangaroo|manta ray|jaguar|oysters?)\b/i.test(
+      t,
+    )
+  )
     return "Wildlife";
-  if (/renewable|climate|emissions|pollution|recycling|clean energy/i.test(t))
+  if (
+    /renewable|climate|emissions|pollution|recycl|clean energy|electric vehicles|solar|going electric|clean water/i.test(
+      t,
+    )
+  )
     return "Environment";
   if (/solution|solved|tackles|eradicated|reduced/i.test(t)) return "Solutions";
-  if (/conserv|forest|ocean|habitat/i.test(t)) return "Nature";
-  if (/health|medical|cancer|hospital|therapy|doctor/i.test(t)) return "Health";
-  if (/scien|research|invent|discover|technology|solar/i.test(t))
+  if (
+    /conserv|forest|ocean|habitat|trees|plants|garden|wetland|orchid/i.test(t)
+  )
+    return "Nature";
+  if (
+    /health|medical|cancer|hospital|therapy|doctor|transplant|allergy|vaccine/i.test(
+      t,
+    )
+  )
+    return "Health";
+  if (/scien|research|invent|discover|technology|telescope|NASA/i.test(t))
     return "Discovery";
-  if (/kind|donat|rescue|gift|help|volunteer/i.test(t)) return "Kindness";
+  if (
+    /kind|donat|rescue|gift|help|volunteer|charity|fundraiser|reunited/i.test(t)
+  )
+    return "Kindness";
   return "Community";
 }

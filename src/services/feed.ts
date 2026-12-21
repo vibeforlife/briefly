@@ -4,6 +4,7 @@ import { valid } from "./reader";
 export type Feed = {
   edition?: string;
   generatedAt?: number;
+  happyArchive?: Article[];
   articles: Article[];
   health: { id: string; state: string; lastSuccess: number }[];
   directory?: {
@@ -59,6 +60,8 @@ async function parseFeed(
     !Array.isArray(feed.articles) ||
     !feed.articles.length ||
     !Array.isArray(feed.health) ||
+    (feed.happyArchive !== undefined &&
+      (!Array.isArray(feed.happyArchive) || !feed.happyArchive.every(valid))) ||
     !feed.articles.every(valid)
   )
     throw Error("Invalid feed");
