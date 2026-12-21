@@ -1,0 +1,19 @@
+name: Happy News review
+on:
+  push:
+    branches: [happy-collection]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm ci --prefix worker --omit=dev
+      - run: node_modules/.bin/tsx dev/audit.ts
+      - run: npm run build:pages
+      - run: node_modules/.bin/tsx tests/review-happy.ts

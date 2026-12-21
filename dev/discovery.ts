@@ -1,4 +1,5 @@
-import { registry } from "../shared/registry";
+import { merge } from "../shared/news";
+import {registry } from "../shared/registry";
 import { canonicalUrl, type Article } from "../shared/news";
 import { parse, readLimited } from "../worker/src/providers";
 
@@ -145,7 +146,15 @@ const sections: Record<string, string> = {
   "dhakatribune.com": "/",
   "nature.com": "/nature/articles",
 };
-export async function check(p: Publisher) {
+// Additional sections of authorized publishers. Keep requests on the original domain.
+const sectionsForHappy: Record<string,string[]> = {
+ "goodnewsnetwork.org":["/category/news/animals/feed/","/category/news/inspiring/feed/","/category/news/earth/feed/","/category/news/health/feed/","/category/news/science/feed/"],
+ "positive.news":["/category/environment/feed/","/category/society/feed/"],
+ "optimistdaily.com":["/category/environment/feed/","/category/health/feed/"],
+ "thebetterindia.com":["/topics/positive-stories/feed/","/topics/environment/feed/"],
+ "reasonstobecheerful.world":["/category/environment/feed/","/category/health/feed/"],
+};
+export async function check(p: Publisher, supplement?:string) {
   const domain = p.website.slice(8);
   let state = "Website unavailable";
   const report = (state: string, endpoint = "", articles: Article[] = []) => ({
@@ -173,6 +182,9 @@ export async function check(p: Publisher) {
       .map((a) => ({ ...a, topics: topicsFor(p, a.title) }));
     if (articles.length)
       return report("Connected · publisher feed", response.url, articles);
+  }
+  if(supplement){
+    try{return await feed(owned(p.website,supplement))??report(state)}catch{return report(state)}
   }
   const preferred = direct[domain];
   if (preferred) {
@@ -255,6 +267,14 @@ export async function discover(
   async function run() {
     for (let p = pending.shift(); p; p = pending.shift()) {
       const report = await check(p);
+      if(p.kind==="Constructive"){
+        for(const path of sectionsForHappy[new URL(p.website).hostname]||[]){
+          const extra=await check(p,path);
+          if(!extra.articles.length)continue;
+          if(!report.articles.length)Object.assign(report,extra);
+          else report.articles=merge([...report.articles,...extra.articles]);
+        }
+      }
       const old = previous.find(
         (r) => r.name === p.name && Date.now() - r.checked < 86400000,
       );
